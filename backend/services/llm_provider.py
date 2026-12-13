@@ -17,6 +17,7 @@ benchmark script can report computational cost.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import time
@@ -167,9 +168,19 @@ class LLMClient:
                 "temperature": temperature,
             }
             try:
-                resp = await self._client().post(
-                    f"{self.base_url}/chat/completions", json=payload, headers=headers
-                )
+                for attempt in range(4):
+                    resp = await self._client().post(
+                        f"{self.base_url}/chat/completions", json=payload, headers=headers
+                    )
+                    if resp.status_code != 429 or attempt == 3:
+                        break
+                    # Free tiers rate-limit bursts; honour Retry-After then retry.
+                    try:
+                        wait = float(resp.headers.get("retry-after", 2 * (attempt + 1)))
+                    except ValueError:
+                        wait = 2.0 * (attempt + 1)
+                    logger.info("[LLM] 429 from %s, retrying in %.1fs", self.provider, wait)
+                    await asyncio.sleep(min(wait, 20.0))
                 resp.raise_for_status()
                 data = resp.json()
                 text = data["choices"][0]["message"]["content"] or ""

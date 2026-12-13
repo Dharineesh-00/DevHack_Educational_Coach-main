@@ -1,0 +1,72 @@
+[
+  {
+    "id": "S01",
+    "problem_id": "valid-parentheses",
+    "label": "indexing_error",
+    "note": "Pops/peeks an empty stack on a leading closing bracket",
+    "code": "def is_valid(s: str) -> bool:\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pairs:\n            if stack[-1] != pairs[ch]:\n                return False\n            stack.pop()\n        else:\n            stack.append(ch)\n    return not stack\n"
+  },
+  {
+    "id": "S02",
+    "problem_id": "valid-parentheses",
+    "label": "conditional_logic_error",
+    "note": "Missing checks: a mismatched or unmatched closing bracket is silently ignored and the final emptiness check is absent",
+    "code": "def is_valid(s: str) -> bool:\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pairs:\n            if stack and stack[-1] == pairs[ch]:\n                stack.pop()\n        else:\n            stack.append(ch)\n    return True\n"
+  },
+  {
+    "id": "S03",
+    "problem_id": "valid-parentheses",
+    "label": "algorithmic_logic_error",
+    "note": "Counts opens vs closes instead of using a stack, so '([)]' and '(]' pass",
+    "code": "def is_valid(s: str) -> bool:\n    balance = 0\n    for ch in s:\n        if ch in '([{':\n            balance += 1\n        else:\n            balance -= 1\n        if balance < 0:\n            return False\n    return balance == 0\n"
+  },
+  {
+    "id": "S04",
+    "problem_id": "min-stack",
+    "label": "complexity_analysis_error",
+    "note": "Correct output but getMin scans the whole stack (O(n) instead of O(1))",
+    "code": "class MinStack:\n    def __init__(self):\n        self.items = []\n\n    def push(self, val: int) -> None:\n        self.items.append(val)\n\n    def pop(self) -> None:\n        self.items.pop()\n\n    def top(self) -> int:\n        return self.items[-1]\n\n    def getMin(self) -> int:\n        return min(self.items)\n"
+  },
+  {
+    "id": "S05",
+    "problem_id": "min-stack",
+    "label": "indexing_error",
+    "note": "top() reads the bottom element (index 0) instead of the top",
+    "code": "class MinStack:\n    def __init__(self):\n        self.items = []\n        self.mins = []\n\n    def push(self, val: int) -> None:\n        self.items.append(val)\n        self.mins.append(val if not self.mins else min(val, self.mins[-1]))\n\n    def pop(self) -> None:\n        self.items.pop()\n        self.mins.pop()\n\n    def top(self) -> int:\n        return self.items[0]\n\n    def getMin(self) -> int:\n        return self.mins[-1]\n"
+  },
+  {
+    "id": "S06",
+    "problem_id": "daily-temperatures",
+    "label": "loop_boundary_error",
+    "note": "Inner loop stops one day early (range end len-1), so the last day is never considered",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    n = len(temperatures)\n    answer = [0] * n\n    for i in range(n):\n        for j in range(i + 1, n - 1):\n            if temperatures[j] > temperatures[i]:\n                answer[i] = j - i\n                break\n    return answer\n"
+  },
+  {
+    "id": "S07",
+    "problem_id": "daily-temperatures",
+    "label": "conditional_logic_error",
+    "note": "Uses <= instead of <, so equal temperatures are treated as warmer",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    answer = [0] * len(temperatures)\n    stack = []\n    for i, t in enumerate(temperatures):\n        while stack and temperatures[stack[-1]] <= t:\n            j = stack.pop()\n            answer[j] = i - j\n        stack.append(i)\n    return answer\n"
+  },
+  {
+    "id": "S08",
+    "problem_id": "daily-temperatures",
+    "label": "initialization_error",
+    "note": "Answer initialised to -1, so days with no warmer future day return -1 instead of 0",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    answer = [-1] * len(temperatures)\n    stack = []\n    for i, t in enumerate(temperatures):\n        while stack and temperatures[stack[-1]] < t:\n            j = stack.pop()\n            answer[j] = i - j\n        stack.append(i)\n    return answer\n"
+  },
+  {
+    "id": "S09",
+    "problem_id": "evaluate-rpn",
+    "label": "algorithmic_logic_error",
+    "note": "Pops operands in the wrong order, so '-' and '/' are reversed",
+    "code": "def eval_rpn(tokens: list[str]) -> int:\n    stack = []\n    for tok in tokens:\n        if tok in '+-*/':\n            a = stack.pop()\n            b = stack.pop()\n            if tok == '+':\n                stack.append(a + b)\n            elif tok == '-':\n                stack.append(a - b)\n            elif tok == '*':\n                stack.append(a * b)\n            else:\n                stack.append(int(a / b))\n        else:\n            stack.append(int(tok))\n    return stack[-1]\n"
+  },
+  {
+    "id": "S10",
+    "problem_id": "evaluate-rpn",
+    "label": "loop_boundary_error",
+    "note": "Loop starts at index 1 and skips the first token",
+    "code": "def eval_rpn(tokens: list[str]) -> int:\n    stack = []\n    for i in range(1, len(tokens)):\n        tok = tokens[i]\n        if tok in '+-*/':\n            b = stack.pop()\n            a = stack.pop()\n            if tok == '+':\n                stack.append(a + b)\n            elif tok == '-':\n                stack.append(a - b)\n            elif tok == '*':\n                stack.append(a * b)\n            else:\n                stack.append(int(a / b))\n        else:\n            stack.append(int(tok))\n    return stack[-1] if stack else 0\n"
+  }
+]
