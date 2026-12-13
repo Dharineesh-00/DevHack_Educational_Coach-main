@@ -76,6 +76,7 @@ def build_test_harness(student_code: str, problem: ProblemDefinition) -> str:
     ]
     tests_json = json.dumps(tests_payload)
     fn_name = json.dumps(problem.entrypoint)
+    is_design = "True" if getattr(problem, "kind", "function") == "design" else "False"
 
     harness_code = f"""
 # ----------------- STUDENT CODE -----------------
@@ -85,7 +86,15 @@ def build_test_harness(student_code: str, problem: ProblemDefinition) -> str:
 import json as _json
 import sys as _sys
 
+def __dsa_run_design(cls, ops, op_args):
+    outputs = [None]
+    obj = cls(*op_args[0])
+    for op, a in zip(ops[1:], op_args[1:]):
+        outputs.append(getattr(obj, op)(*a))
+    return outputs
+
 def __dsa_test_runner():
+    is_design = {is_design}
     raw_tests = _json.loads({repr(tests_json)})
     fn_name = {fn_name}
     results = []
@@ -106,7 +115,10 @@ def __dsa_test_runner():
         for tc in raw_tests:
             inp = tc["args"][0] if len(tc["args"]) == 1 else tc["args"]
             try:
-                actual = fn(*tc["args"])
+                if is_design:
+                    actual = __dsa_run_design(fn, tc["args"][0], tc["args"][1])
+                else:
+                    actual = fn(*tc["args"])
                 if isinstance(tc["expected"], bool):
                     passed = isinstance(actual, bool) and actual == tc["expected"]
                 else:

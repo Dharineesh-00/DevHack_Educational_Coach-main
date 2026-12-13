@@ -11,10 +11,9 @@ import httpx
 
 import orchestrator
 from db.sql_repo import SQLMetricsRepository
-from services.ollama_client import OllamaClient
+from services import llm_provider
 from services.test_runner import ExecutionDetail, TestResults
 
-_llm = OllamaClient()  # shared local Ollama singleton for /chat
 _metrics_repo = SQLMetricsRepository()
 
 # ------------------------------------------------------------------
@@ -85,6 +84,10 @@ class CodeRequest(BaseModel):
         description="Problem identifier slug (e.g. 'valid-parentheses' or 'valid_parentheses').",
         examples=["valid-parentheses"],
     )
+    eval_mode: str | None = Field(
+        default=None,
+        description="'multi' (Critic/Defender/Judge, default) or 'single' (single-prompt baseline).",
+    )
 
 
 class MisconceptionDetail(BaseModel):
@@ -119,6 +122,9 @@ class SubmitResponse(BaseModel):
     test_results: TestResults | None = None
     execution: ExecutionDetail | None = None
 
+    # Evaluation metadata (latency / token cost)
+    metrics: dict | None = None
+
 
 # ---------------------------------------------------------------------------
 # Routes
@@ -149,6 +155,7 @@ async def submit_code(payload: CodeRequest) -> SubmitResponse:
             user_id=payload.user_id,
             problem_id=payload.problem_id,
             repo=_metrics_repo,
+            eval_mode=payload.eval_mode,
         )
     except httpx.TimeoutException:
         raise HTTPException(
@@ -186,7 +193,21 @@ async def submit_code(payload: CodeRequest) -> SubmitResponse:
         ),
         test_results=result.test_results,
         execution=result.test_results.execution if result.test_results else None,
+        metrics={
+            "eval_mode": result.eval_mode,
+            "llm_backend": result.llm_backend,
+            "total_latency_ms": result.total_latency_ms,
+            "llm_latency_ms_sum": result.llm_latency_ms,
+            "llm_calls": result.llm_calls,
+            "prompt_tokens": result.prompt_tokens,
+            "completion_tokens": result.completion_tokens,
+        },
     )
+
+
+@app.get("/health", summary="Report which LLM backend is configured")
+async def health() -> dict:
+    return {"status": "ok", "llm": llm_provider.get_llm().describe()}
 
 
 @app.get(
@@ -245,34 +266,19 @@ class ChatResponse(BaseModel):
     "/chat",
     response_model=ChatResponse,
     status_code=status.HTTP_200_OK,
-    summary="Chat with the DSA Tutor (local Ollama)",
+    summary="Chat with the DSA Tutor",
 )
 async def chat(payload: ChatRequest) -> ChatResponse:
     """
     Send a conversation history and receive the tutor's next reply.
-    Uses the locally running Ollama model.
+    Uses the configured LLM_PROVIDER; falls back to a canned Socratic reply when offline.
     """
     messages = [{"role": "system", "content": _CHAT_SYSTEM}] + [
         {"role": m.role, "content": m.content} for m in payload.messages
     ]
     try:
-        reply = await _llm.chat(messages, options={"max_tokens": 512})
-    except httpx.TimeoutException:
-        raise HTTPException(
-            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-            detail="Ollama request timed out. Please try again.",
-        )
-    except httpx.HTTPStatusError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Ollama error: HTTP {exc.response.status_code}",
-        )
-    except Exception as exc:
-        if isinstance(exc, RuntimeError) and "All local Ollama generation attempts failed" in str(exc):
-            return ChatResponse(reply=_offline_tutor_reply())
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Chat service error: {exc}",
-        )
-    return ChatResponse(reply=reply)
- 
+        reply = await llm_provider.get_llm().chat(messages, options={"max_tokens": 512})
+    except Exception as exc:  # provider unreachable, bad key, offline mode, rate limit
+        logging.getLogger(__name__).warning("[chat] LLM unavailable, offline reply: %s", exc)
+        return ChatResponse(reply=_offline_tutor_reply())
+    return ChatResponse(reply=reply or _offline_tutor_reply())
