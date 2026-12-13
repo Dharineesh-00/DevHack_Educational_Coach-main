@@ -1,20 +1,26 @@
 """
 Orchestrator — the 'Good Cop / Bad Cop Interview Panel' pipeline.
 
-Pipeline
---------
+Pipeline (EVAL_MODE=multi, default)
+-----------------------------------
 1. Execute the code via deterministic test harness on Piston.
 2. Produce structured test-result evidence (expected vs actual, pass/fail).
-3. Agent 1 – The Critic     : Ruthless Staff Engineer critiques code based on deterministic evidence.
-4. Agent 2 – The Defender   : Empathetic DevRel coach counters the Critic.
-5. Agent 3 – The Judge      : Lead Interviewer synthesises a Socratic hint.
+3. Critic and Defender run concurrently (asyncio.gather) on the same evidence.
+4. Misconception classifier maps the Critic's review onto the closed taxonomy.
+5. Judge reconciles both views and the learner history into a Socratic hint.
+
+EVAL_MODE=single replaces steps 3-5 with one prompt (baseline for the paper).
+The LLM backend is chosen with LLM_PROVIDER (groq | openrouter | ollama | offline).
 
 Returns an :class:`OrchestrationResult` dataclass.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json as _json
+import os
+import re
 import logging
 import time
 from collections import defaultdict
@@ -23,8 +29,8 @@ from dataclasses import dataclass
 from db.base_repo import MetricsRepository
 from db.mock_repo import MockMetricsRepository
 from problems.definitions import get_problem
-from problems.misconceptions import get_misconceptions
-from services.ollama_client import AllModelsFailedError, OllamaClient
+from problems.misconceptions import FALLBACK_ID, get_misconceptions
+from services import llm_provider
 from services.piston_runner import PistonClient
 from services.test_runner import (
     TestResults,
@@ -62,9 +68,8 @@ def _vibe(failure_count: int) -> str:
 
 # Shared singletons (instantiated once at import time)
 _piston = PistonClient()
-_ollama = OllamaClient()
 
-# OpenRouter generation options for short, focused agent responses.
+# Generation options for short, focused agent responses.
 _FAST_OPTS: dict = {"max_tokens": 350, "temperature": 0.75}
 
 
@@ -94,25 +99,56 @@ class OrchestrationResult:
     # --- Real test execution results ---
     test_results: TestResults | None = None
 
+    # --- Cost / provenance (for evaluation) ---
+    eval_mode: str = "multi"
+    llm_backend: str = ""
+    llm_latency_ms: float = 0.0
+    total_latency_ms: float = 0.0
+    llm_calls: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+
+def _eval_mode(explicit: str | None) -> str:
+    mode = (explicit or os.getenv("EVAL_MODE", "multi")).strip().lower()
+    return "single" if mode in ("single", "single-prompt", "single_prompt") else "multi"
+
 
 async def _safe_generate(
     prompt: str,
     options: dict | None = None,
     fallback: str = "",
-    use_offline_fallback: bool = False,
+    usage_sink: list | None = None,
+    system: str = "",
 ) -> str:
-    """Generate LLM response with graceful fallback on service failure."""
+    """Generate an LLM response; return ``fallback`` if the provider is unavailable."""
     try:
-        reply = await _ollama.generate(prompt=prompt, options=options or _FAST_OPTS)
-        clean = reply.strip()
+        reply = await llm_provider.get_llm().generate(
+            prompt, system=system, options=options or _FAST_OPTS, usage_sink=usage_sink
+        )
+        clean = (reply or "").strip()
         return clean if clean else fallback
-    except AllModelsFailedError as exc:
-        if use_offline_fallback:
-            return exc.fallback_response
-        raise exc
-    except Exception as exc:
+    except Exception as exc:  # provider down, bad key, rate limit, offline mode ...
         logger.warning("[orchestrator] LLM generation failed, using fallback: %s", exc)
         return fallback
+
+
+def _parse_misconception(raw: str, allowed_ids: set[str]) -> tuple[str, float]:
+    """Extract {"id": ..., "confidence": ...} from a model reply, tolerating extra text."""
+    match = re.search(r"\{.*?\}", raw or "", re.DOTALL)
+    if match:
+        try:
+            data = _json.loads(match.group(0))
+            mid = str(data.get("id") or data.get("misconception_id") or "").strip()
+            if mid in allowed_ids:
+                return mid, max(0.0, min(1.0, float(data.get("confidence", 0.5))))
+        except (ValueError, TypeError):
+            pass
+    # Last resort: a bare taxonomy id somewhere in the text.
+    for mid in allowed_ids:
+        if mid != FALLBACK_ID and mid in (raw or ""):
+            return mid, 0.5
+    return FALLBACK_ID, 0.5
 
 
 async def run(
@@ -121,12 +157,14 @@ async def run(
     user_id: str = "anonymous",
     problem_id: str = "valid-parentheses",
     repo: MetricsRepository | None = None,
+    eval_mode: str | None = None,
 ) -> OrchestrationResult:
-    """
-    Execute the full DSA analysis pipeline for a submitted code snippet.
-    """
+    """Execute the full DSA analysis pipeline for a submitted code snippet."""
     if repo is None:
         repo = MockMetricsRepository()
+    mode = _eval_mode(eval_mode)
+    t_start = time.perf_counter()
+    usage: list[dict] = []
 
     # ------------------------------------------------------------------
     # Step 1 — Deterministic Test Execution via Piston
@@ -148,7 +186,6 @@ async def run(
         exit_code = test_results.execution.exit_code
         execution_output = (stderr.strip() or stdout.strip() or "")
     else:
-        # Fallback to raw Piston execution if problem not in test registry
         piston_response = await _piston.execute_code(language=language, code=code)
         run_data = piston_response.get("run", {})
         exec_language = piston_response.get("language", language)
@@ -159,192 +196,187 @@ async def run(
         exit_code = run_data.get("code", -1)
 
     logger.info(
-        "\n%s\n[EXECUTION] Result: exit_code=%d\n"
-        "             language=%s  version=%s\n"
-        "             stdout  : %s\n"
-        "             stderr  : %s\n%s",
-        _SEP,
-        exit_code,
-        exec_language, exec_version,
-        stdout.strip() or "(none)",
-        stderr.strip() or "(none)",
-        _SEP,
+        "\n%s\n[EXECUTION] exit_code=%d language=%s version=%s\n stdout: %s\n stderr: %s\n%s",
+        _SEP, exit_code, exec_language, exec_version,
+        stdout.strip() or "(none)", stderr.strip() or "(none)", _SEP,
     )
 
-    # Vibe check — track failures based on deterministic test results or exit code
     is_failed = (test_results.status != "passed") if test_results else (exit_code != 0)
     failure_count = _record_failure(user_id) if is_failed else 0
     logger.info("[AGENT: VIBE]  user_id=%s  |  %s", user_id, _vibe(failure_count))
 
-    # Format deterministic test evidence
     problem_title = problem.title if problem else problem_id
+    offline_hint = problem.offline_hint if problem else (
+        "What must stay true after each step of your loop, and which edge case breaks it?"
+    )
     if test_results:
         evidence_str = format_test_evidence(test_results)
     else:
         evidence_str = f"Execution output: {execution_output}\nExit code: {exit_code}"
-
-    # ------------------------------------------------------------------
-    # Step 2 — Agent 1: The Critic (Ruthless Staff Engineer)
-    # The LLM receives deterministic evidence and analyzes the flaw
-    # ------------------------------------------------------------------
-    logger.info("\n%s\n[AGENT: CRITIC] Reviewing submission with test evidence...", _SEP)
-
-    critic_prompt = (
-        f"You are a ruthless Staff Engineer interviewing a candidate for '{problem_title}'.\n"
-        f"Candidate code:\n{code}\n\n"
-        f"DETERMINISTIC TEST EVIDENCE:\n{evidence_str}\n\n"
-        f"Instructions:\n"
-        f"The test runner has ALREADY deterministically tested the code. Do not evaluate if tests passed.\n"
-        f"In exactly 1 or 2 short sentences, critique their algorithmic flaw, logic bug, time/space complexity, or code quality based on the evidence.\n"
-        f"Be harsh but technically accurate. Do not offer solutions."
+    passed_info = (
+        f"{test_results.summary.passed}/{test_results.summary.total} tests passed."
+        if test_results else ""
     )
 
-    if test_results and test_results.status == "passed":
-        critic_fallback = "The solution passes all deterministic test cases, but evaluate whether your space complexity is truly minimal."
-    elif test_results and test_results.reason in ("syntax_error", "runtime_error"):
-        critic_fallback = f"The code failed with a {test_results.reason}: check your syntax and edge cases before running."
-    elif test_results:
-        critic_fallback = f"The code failed {test_results.summary.failed} of {test_results.summary.total} test cases; your bracket matching logic fails on mismatched pairs."
-    else:
-        critic_fallback = "Your implementation has structural flaws and improper handling of edge cases."
-
-    critic_review = await _safe_generate(
-        critic_prompt,
-        options=_FAST_OPTS,
-        fallback=critic_fallback,
-        use_offline_fallback=True,
-    )
-    logger.info("\n[CRITIC]\n%s\n%s", critic_review, _SEP)
-
-    # ------------------------------------------------------------------
-    # Step 3 — Agent 2: The Defender (Empathetic DevRel Coach)
-    # ------------------------------------------------------------------
-    logger.info("\n%s\n[AGENT: DEFENDER] Countering the Critic...", _SEP)
-
-    passed_info = f"{test_results.summary.passed}/{test_results.summary.total} tests passed." if test_results else ""
-    defender_prompt = (
-        f"You are an empathetic junior developer coach.\n"
-        f"Problem: {problem_title}\n"
-        f"{passed_info}\n"
-        f"The harsh Staff Engineer just said: \"{critic_review}\".\n"
-        f"Look at the student's code:\n{code}\n\n"
-        f"In exactly 1 or 2 short sentences, defend the student.\n"
-        f"Point out one good thing they did (such as approach, stack intuition, or clean naming).\n"
-        f"Disagree with the Staff Engineer's harsh tone."
-    )
-
-    defender_fallback = "You have a solid conceptual foundation with the stack; debugging the mismatched edge cases will get this passing."
-    defender_review = await _safe_generate(
-        defender_prompt,
-        options=_FAST_OPTS,
-        fallback=defender_fallback,
-        use_offline_fallback=True,
-    )
-    logger.info("\n[DEFENDER]\n%s\n%s", defender_review, _SEP)
-
-    # ------------------------------------------------------------------
-    # Step 4 — Extract structured misconception from Critic's review
-    # ------------------------------------------------------------------
     allowed_misconceptions = get_misconceptions(problem_id)
     allowed_ids = {item["id"] for item in allowed_misconceptions}
     misconception_options = "\n".join(
         f'- {item["id"]}: {item["description"]}' for item in allowed_misconceptions
     )
-    misconception_prompt = (
-        f"Given this code review: \"{critic_review}\", "
-        f"choose exactly ONE misconception from this allowed list:\n"
-        f"{misconception_options}\n"
-        f"respond with ONLY valid JSON (no markdown) in this exact shape: "
-        f'{{"id": "<one allowed id>", "confidence": <0.0-1.0>}}. '
-        f"Do not invent a new id. No other text."
-    )
-    try:
+
+    # Previous history for this learner is needed by the Judge / single prompt.
+    # It is read after classification (record_misconception returns the count).
+
+    # Canned fallbacks (used only when the LLM is unreachable)
+    if test_results and test_results.status == "passed":
+        critic_fallback = "All deterministic tests pass; now justify the time and space complexity of your approach."
+        judge_fallback = "Great work getting every test to pass! What is the worst-case time and space cost of your solution, and could either be reduced?"
+    elif test_results and test_results.reason in ("syntax_error", "runtime_error", "timeout"):
+        critic_fallback = f"The code failed with a {test_results.reason.replace('_', ' ')}; it never reached the logic under test."
+        judge_fallback = f"Let's first get the code running: re-read the error message. {offline_hint}"
+    elif test_results:
+        critic_fallback = f"The code failed {test_results.summary.failed} of {test_results.summary.total} test cases."
+        judge_fallback = f"You are on the right track. {offline_hint}"
+    else:
+        critic_fallback = "The implementation mishandles at least one edge case."
+        judge_fallback = offline_hint
+    defender_fallback = "The overall structure is a reasonable starting point; the remaining issue is localized."
+
+    critic_review = defender_review = ""
+
+    if mode == "multi":
+        # --------------------------------------------------------------
+        # Step 2 — Critic and Defender run concurrently on the evidence
+        # --------------------------------------------------------------
+        critic_prompt = (
+            f"You are a ruthless Staff Engineer interviewing a candidate for '{problem_title}'.\n"
+            f"Candidate code:\n{code}\n\n"
+            f"DETERMINISTIC TEST EVIDENCE:\n{evidence_str}\n\n"
+            f"Instructions:\n"
+            f"The test runner has ALREADY tested the code. Do not re-evaluate whether tests passed.\n"
+            f"In exactly 1 or 2 short sentences, name the precise algorithmic flaw, logic bug, "
+            f"or complexity problem shown by the evidence. Be harsh but technically accurate. Do not offer code."
+        )
+        defender_prompt = (
+            f"You are an empathetic coach reviewing a student's attempt at '{problem_title}'.\n"
+            f"{passed_info}\n"
+            f"DETERMINISTIC TEST EVIDENCE:\n{evidence_str}\n\n"
+            f"Student code:\n{code}\n\n"
+            f"In exactly 1 or 2 short sentences, point out what the student got right "
+            f"(approach, data-structure choice, handled cases, naming). Be specific and honest. Do not offer code."
+        )
+        logger.info("[AGENT: CRITIC || DEFENDER] running in parallel via %s", llm_provider.get_llm().describe())
+        critic_review, defender_review = await asyncio.gather(
+            _safe_generate(critic_prompt, _FAST_OPTS, critic_fallback, usage),
+            _safe_generate(defender_prompt, _FAST_OPTS, defender_fallback, usage),
+        )
+        logger.info("\n[CRITIC]\n%s\n[DEFENDER]\n%s\n%s", critic_review, defender_review, _SEP)
+
+        # --------------------------------------------------------------
+        # Step 3 — Misconception classification (closed taxonomy)
+        # --------------------------------------------------------------
+        misconception_prompt = (
+            f"Problem: {problem_title}\n"
+            f"Student code:\n{code}\n\n"
+            f"Test evidence:\n{evidence_str}\n\n"
+            f"Code review: \"{critic_review}\"\n\n"
+            f"Choose exactly ONE misconception category from this allowed list:\n"
+            f"{misconception_options}\n"
+            f"Respond with ONLY valid JSON (no markdown) in this exact shape: "
+            f'{{"id": "<one allowed id>", "confidence": <0.0-1.0>}}. '
+            f"Do not invent a new id. No other text."
+        )
         raw_misc = await _safe_generate(
             misconception_prompt,
-            options={"max_tokens": 120, "temperature": 0.2},
-            fallback='{"id": "other-unspecified", "confidence": 0.5}',
+            {"max_tokens": 80, "temperature": 0.0},
+            f'{{"id": "{FALLBACK_ID}", "confidence": 0.5}}',
+            usage,
         )
-    except AllModelsFailedError:
-        logger.warning("[MISCONCEPTION] Skipped LLM classification — all models unavailable")
-        misconception_id = "other-unspecified"
-        misconception_confidence = 0.5
-    else:
         logger.info("[MISCONCEPTION RAW] %r", raw_misc)
-        try:
-            misc_data = _json.loads(raw_misc)
-            parsed_id = misc_data.get("id")
-            if parsed_id not in allowed_ids:
-                raise ValueError("LLM returned an unlisted misconception ID")
-            misconception_id = parsed_id
-            misconception_confidence = float(misc_data.get("confidence", 0.5))
-        except Exception:
-            misconception_id = "other-unspecified"
-            misconception_confidence = 0.5
+        misconception_id, misconception_confidence = _parse_misconception(raw_misc, allowed_ids)
+        recurrence_count = await repo.record_misconception(
+            user_id=user_id,
+            misconception_id=misconception_id,
+            confidence=misconception_confidence,
+        )
 
+        # --------------------------------------------------------------
+        # Step 4 — Judge (Socratic synthesis with learner history)
+        # --------------------------------------------------------------
+        escalation_instruction = (
+            "The misconception has recurred at least twice, so escalate specificity: "
+            "name the repeated pattern and ask a targeted Socratic question."
+            if recurrence_count >= 2
+            else "Use a general Socratic question that helps the student resolve the flaw."
+        )
+        judge_prompt = (
+            f"You are the Lead Interviewer.\n"
+            f"Problem: {problem_title}\n"
+            f"{passed_info}\n"
+            f"The Critic said: \"{critic_review}\".\n"
+            f"The Defender said: \"{defender_review}\".\n"
+            f"Detected misconception: {misconception_id} (confidence {misconception_confidence:.2f}).\n"
+            f"Prior occurrences of this misconception: {recurrence_count}.\n"
+            f"{escalation_instruction}\n\n"
+            f"Synthesize this debate. Write a friendly, 2-sentence response to the student.\n"
+            f"Acknowledge the good (from the Defender), but push them to resolve the flaw using a "
+            f"Socratic question. NEVER write code for them."
+        )
+        final_response = await _safe_generate(judge_prompt, _FAST_OPTS, judge_fallback, usage)
+        logger.info("\n[JUDGE]\n%s\n%s", final_response, _SEP)
+    else:
+        # --------------------------------------------------------------
+        # Single-prompt baseline: one call does assessment + label + hint
+        # --------------------------------------------------------------
+        single_prompt = (
+            f"You are a DSA tutor evaluating a student's attempt at '{problem_title}'.\n"
+            f"Student code:\n{code}\n\n"
+            f"DETERMINISTIC TEST EVIDENCE:\n{evidence_str}\n\n"
+            f"Allowed misconception categories:\n{misconception_options}\n\n"
+            f"Respond with ONLY valid JSON (no markdown) in this exact shape: "
+            f'{{"id": "<one allowed id>", "confidence": <0.0-1.0>, '
+            f'"feedback": "<2-sentence Socratic hint, no code>"}}'
+        )
+        raw = await _safe_generate(
+            single_prompt,
+            {"max_tokens": 300, "temperature": 0.0},
+            _json.dumps({"id": FALLBACK_ID, "confidence": 0.5, "feedback": judge_fallback}),
+            usage,
+        )
+        misconception_id, misconception_confidence = _parse_misconception(raw, allowed_ids)
+        try:
+            final_response = str(_json.loads(re.search(r"\{.*\}", raw, re.DOTALL).group(0)).get("feedback") or judge_fallback)
+        except Exception:
+            final_response = judge_fallback
+        recurrence_count = await repo.record_misconception(
+            user_id=user_id,
+            misconception_id=misconception_id,
+            confidence=misconception_confidence,
+        )
+
+    same_misconception_streak = recurrence_count >= 2
     evidence_line = next(
         (i + 1 for i, ln in enumerate(code.splitlines()) if ln.strip() and not ln.strip().startswith("#")),
         1,
     )
 
-    recurrence_count = await repo.record_misconception(
-        user_id=user_id,
-        misconception_id=misconception_id,
-        confidence=misconception_confidence,
-    )
-    same_misconception_streak = recurrence_count >= 2
-
     # ------------------------------------------------------------------
-    # Step 5 — Agent 3: The Judge (Socratic Lead Interviewer)
-    # ------------------------------------------------------------------
-    logger.info("\n%s\n[AGENT: JUDGE] Synthesising debate...", _SEP)
-
-    escalation_instruction = (
-        "The misconception has recurred at least twice, so escalate specificity: "
-        "name the repeated pattern and ask a targeted Socratic question."
-        if recurrence_count >= 2
-        else "Use a general Socratic question that helps the student resolve the flaw."
-    )
-    judge_prompt = (
-        f"You are the Lead Interviewer.\n"
-        f"Problem: {problem_title}\n"
-        f"{passed_info}\n"
-        f"The Critic said: \"{critic_review}\".\n"
-        f"The Defender said: \"{defender_review}\".\n"
-        f"Detected misconception: {misconception_id} (confidence {misconception_confidence:.2f}).\n"
-        f"Prior occurrences of this misconception: {recurrence_count}.\n"
-        f"{escalation_instruction}\n\n"
-        f"Synthesize this debate. Write a friendly, 2-sentence response to the student.\n"
-        f"Acknowledge the good (from the Defender), but push them to resolve the flaw using a Socratic question. NEVER write code for them."
-    )
-
-    if test_results and test_results.status == "passed":
-        judge_fallback = "Great work getting all test cases to pass! How does your stack size scale in the worst case where all brackets are open?"
-    else:
-        judge_fallback = "Good start on utilizing a stack for bracket tracking. When you see a closing bracket, what condition must the top of the stack satisfy?"
-
-    final_response = await _safe_generate(
-        judge_prompt,
-        options=_FAST_OPTS,
-        fallback=judge_fallback,
-        use_offline_fallback=True,
-    )
-    logger.info("\n[JUDGE]\n%s\n%s", final_response, _SEP)
-
-    # ------------------------------------------------------------------
-    # Step 6 — Assemble agent logs + persist mastery signal
+    # Step 5 — Assemble agent logs + persist mastery signal
     # ------------------------------------------------------------------
     test_line = (
         f"[TESTS] {test_results.summary.passed}/{test_results.summary.total} passed ({test_results.reason})"
         if test_results
         else f"[EXECUTION] Exit code {exit_code}"
     )
-
-    agent_logs: list[str] = [
-        test_line,
-        f"[CRITIC] {critic_review}",
-        f"[DEFENDER] {defender_review}",
-        f"[JUDGE] {final_response}",
-    ]
+    if mode == "multi":
+        agent_logs = [
+            test_line,
+            f"[CRITIC] {critic_review}",
+            f"[DEFENDER] {defender_review}",
+            f"[JUDGE] {final_response}",
+        ]
+    else:
+        agent_logs = [test_line, f"[SINGLE] {final_response}"]
 
     await repo.update_user_mastery(
         user_id=user_id,
@@ -352,6 +384,7 @@ async def run(
         score=50 if is_failed else 100,
     )
 
+    total_ms = (time.perf_counter() - t_start) * 1000
     return OrchestrationResult(
         language=exec_language,
         version=exec_version,
@@ -367,4 +400,11 @@ async def run(
         recurrence_count=recurrence_count,
         same_misconception_streak=same_misconception_streak,
         test_results=test_results,
+        eval_mode=mode,
+        llm_backend=llm_provider.get_llm().describe(),
+        llm_latency_ms=round(sum(u["latency_ms"] for u in usage), 1),
+        total_latency_ms=round(total_ms, 1),
+        llm_calls=len(usage),
+        prompt_tokens=sum(u["prompt_tokens"] for u in usage),
+        completion_tokens=sum(u["completion_tokens"] for u in usage),
     )

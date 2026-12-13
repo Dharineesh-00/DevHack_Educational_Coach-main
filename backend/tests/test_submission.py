@@ -207,7 +207,7 @@ def test_api_submit_endpoint_preserves_contract_and_returns_test_results():
     import orchestrator
 
     mocked_generate = AsyncMock(return_value="Deterministic mocked tutor response.")
-    with patch.object(orchestrator._ollama, "generate", mocked_generate):
+    with patch.object(orchestrator.llm_provider.get_llm(), "generate", mocked_generate):
         client = TestClient(app)
 
         response = client.post(

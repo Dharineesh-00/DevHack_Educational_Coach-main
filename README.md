@@ -1,6 +1,6 @@
 # DevHack Educational Coach — DSA Tutor
 
-An AI-powered, full-stack Data Structures & Algorithms tutoring platform that runs a **Good Cop / Bad Cop Interview Panel** on every code submission. Powered by **OpenRouter (Claude 3 Haiku)** with automatic free-model fallbacks, a live Monaco code editor, a Socratic chatbot, and an agent debate terminal.
+An AI-powered, full-stack Data Structures & Algorithms tutoring platform that runs a **Good Cop / Bad Cop Interview Panel** on every code submission. Powered by **Groq or OpenRouter** (OpenAI-compatible APIs, agents run in parallel) with a local **Ollama** fallback, a live Monaco code editor, a Socratic chatbot, and an agent debate terminal.
 
 ---
 
@@ -11,7 +11,8 @@ An AI-powered, full-stack Data Structures & Algorithms tutoring platform that ru
 - **Code Execution** — Runs your Python code via the Piston API
 - **Complexity Analysis** — Automatic time/space complexity detection
 - **LeetCode-style Problems** — Curated DSA problem set with starter code
-- **OpenRouter LLM** — Claude 3 Haiku as primary model; free-tier fallbacks (Mistral, LLaMA, Gemma, Qwen)
+- **Pluggable LLM backend** — Groq, OpenRouter or local Ollama, chosen with `LLM_PROVIDER`
+- **Misconception tracking** — closed 7-category taxonomy with per-learner recurrence
 
 ---
 
@@ -21,8 +22,9 @@ An AI-powered, full-stack Data Structures & Algorithms tutoring platform that ru
 |-------|-----------|
 | Frontend | React 19, Vite, Tailwind CSS v4, Monaco Editor |
 | Backend | Python 3.13, FastAPI, uvicorn |
-| LLM | OpenRouter API (Claude 3 Haiku + free fallbacks) |
-| Code Runner | Piston API |
+| LLM | Groq / OpenRouter (OpenAI-compatible) or local Ollama |
+| Code Runner | Piston API (local subprocess fallback for dev) |
+| Storage | SQLite (misconception history) |
 | HTTP Client | httpx (async) |
 
 ---
@@ -60,48 +62,33 @@ project2/
 
 - Python 3.11+
 - Node.js 18+
-- Git
+- An API key for **Groq** (https://console.groq.com/keys) or **OpenRouter** (https://openrouter.ai/keys). Both have free tiers. Ollama works too if you prefer a local model.
+- Optional: a local Piston server (`PISTON_API_URL`, default `http://localhost:2000`). If it is not running, the backend runs Python locally with a subprocess (fine for development, **not sandboxed**).
 
----
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/Dharineesh-00/DevHack_Educational_Coach.git
-cd DevHack_Educational_Coach
-```
-
----
-
-### 2. Backend Setup
+### 1. Clone
 
 ```bash
-# Create and activate virtual environment
-python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-
-# macOS / Linux
-source .venv/bin/activate
-
-# Install dependencies
-pip install fastapi uvicorn httpx pydantic
+git clone https://github.com/Dharineesh-00/DevHack_Educational_Coach-main.git
+cd DevHack_Educational_Coach-main
 ```
 
-#### Run the Backend
+### 2. Backend
 
 ```bash
 cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+
+cp .env.example .env      # Windows: copy .env.example .env
+# edit .env: set LLM_PROVIDER and the matching API key
+
 uvicorn main:app --reload --port 8000
 ```
 
-Backend runs at → `http://localhost:8000`  
-Interactive API docs → `http://localhost:8000/docs`
+Check it: `http://localhost:8000/health` shows the LLM backend in use, `http://localhost:8000/docs` has the API docs.
 
----
-
-### 3. Frontend Setup
+### 3. Frontend
 
 ```bash
 cd frontend-new
@@ -109,84 +96,58 @@ npm install
 npm run dev
 ```
 
-Frontend runs at → `http://localhost:5173` (or the next available port)
+Open `http://localhost:5173`. The Vite dev server proxies `/api` to `http://localhost:8000` (or set `VITE_API_URL`).
 
----
+### 4. Tests
 
-## API Endpoints
-
-### `POST /submit`
-Submit Python code for execution, complexity analysis, and agent debate.
-
-**Request body:**
-```json
-{
-  "language": "python",
-  "code": "def add(a, b):\n    return a + b\nprint(add(1, 2))",
-  "user_id": "user_42"
-}
-```
-
-**Response:**
-```json
-{
-  "language": "python",
-  "version": "3.10.0",
-  "stdout": "3\n",
-  "stderr": "",
-  "execution_output": "3\n",
-  "exit_code": 0,
-  "agent_logs": ["[CRITIC] ...", "[DEFENDER] ...", "[JUDGE] ..."],
-  "tutor_response": "Great start! Why did you choose this approach over..."
-}
-```
-
----
-
-### `POST /chat`
-Send a conversation history and receive the AI tutor's reply.
-
-**Request body:**
-```json
-{
-  "messages": [
-    { "role": "user", "content": "What is a stack?" }
-  ]
-}
-```
-
-**Response:**
-```json
-{
-  "reply": "Good question! Think about what LIFO means in practice..."
-}
+```bash
+cd backend
+LLM_PROVIDER=offline python -m pytest tests -q
+LLM_PROVIDER=offline python verify_recurrence.py
 ```
 
 ---
 
 ## LLM Configuration
 
-The app uses **OpenRouter** to route LLM requests. The model priority is:
+Set these in `backend/.env`:
 
-| Priority | Model |
-|----------|-------|
-| Primary | `anthropic/claude-3-haiku` |
-| Fallback 1 | `mistralai/mistral-7b-instruct:free` |
-| Fallback 2 | `meta-llama/llama-3.2-3b-instruct:free` |
-| Fallback 3 | `google/gemma-2-9b-it:free` |
-| Fallback 4 | `qwen/qwen-2-7b-instruct:free` |
+| Variable | Meaning |
+|---|---|
+| `LLM_PROVIDER` | `groq`, `openrouter`, `ollama` or `offline`. If unset: Groq if `GROQ_API_KEY` is set, else OpenRouter if `OPENROUTER_API_KEY` is set, else Ollama. |
+| `GROQ_API_KEY` / `OPENROUTER_API_KEY` | API key for the chosen provider. Never commit it. |
+| `LLM_MODEL` | Optional model override. Defaults: Groq `llama-3.1-8b-instant`, OpenRouter `meta-llama/llama-3.3-70b-instruct:free`. |
+| `OLLAMA_MODEL` / `OLLAMA_BASE_URL` | Local model (default `qwen2.5-coder:1.5b` at `http://localhost:11434`). |
+| `EVAL_MODE` | `multi` (Critic/Defender/Judge, default) or `single` (single-prompt baseline). Can also be sent per request as `eval_mode`. |
 
-If the primary model fails (rate limit, timeout, etc.), the client automatically retries with the next free model.
+If the provider is unreachable (no key, rate limit, network), `/submit` and `/chat` still answer with problem-specific Socratic fallback hints instead of failing. Groq/OpenRouter 429 responses are retried with backoff.
 
 ---
 
 ## Agent Pipeline
 
-When you submit code, three agents debate it:
+1. **Deterministic tests** run the submission against fixed test cases (Piston, or the local fallback).
+2. **Critic** and **Defender** run **concurrently** (`asyncio.gather`) on the same code and test evidence.
+3. **Misconception classifier** maps the Critic's review onto the 7-category taxonomy (Table IV of the paper): `loop_boundary_error`, `indexing_error`, `conditional_logic_error`, `algorithmic_logic_error`, `complexity_analysis_error`, `initialization_error`, `other_unspecified`.
+4. **Trajectory**: the label is stored per learner in SQLite; the recurrence count drives escalation.
+5. **Judge** reconciles both views and the learner history into a 2-sentence Socratic hint (no code).
 
-1. **The Critic** *(Ruthless Staff Engineer)* — tears apart complexity and code quality
-2. **The Defender** *(Empathetic DevRel Coach)* — counters the Critic, highlights positives
-3. **The Judge** *(Lead Interviewer)* — synthesises the debate into a Socratic hint for you
+Each `/submit` response includes a `metrics` object with total latency, LLM calls and token counts.
+
+---
+
+## Reproducing the paper's evaluation (Table V)
+
+`backend/eval/submissions.json` holds 10 labelled incorrect submissions across the four problems (two per category where possible). The labels are a starting point: have both annotators confirm or change them before reporting numbers.
+
+```bash
+cd backend
+python eval/run_benchmark.py                    # single-prompt vs multi-agent, uses .env
+python eval/run_benchmark.py --repeats 3        # average over 3 runs
+python eval/run_benchmark.py --delay 2          # slow down for free-tier rate limits
+```
+
+It prints and saves (`eval/results/*.md` and `*.json`) accuracy, macro-F1, a one-vs-rest confusion matrix per category (TP/FP/FN/TN, precision, recall, F1), mean/median latency per submission and token consumption, for both configurations on the same model and inputs.
 
 ---
 
