@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback, memo } from 'react'
 import { Code2, Brain, Terminal, Send, Loader2, Layers, ChevronRight, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, CheckCircle2, XCircle, Check, X } from 'lucide-react'
 import MonacoEditor from '@monaco-editor/react'
 import axios from 'axios'
@@ -98,7 +98,7 @@ const DIFF_COLORS = {
 }
 
 // ─── Problem Sidebar ───────────────────────────────────────────────────────────
-function ProblemSidebar({ problems, selected, onSelect, isCollapsed, onToggle }) {
+const ProblemSidebar = memo(function ProblemSidebar({ problems, selected, onSelect, isCollapsed, onToggle }) {
   if (isCollapsed) {
     return (
       <div className="flex h-full w-12 shrink-0 flex-col items-center border-r border-[#313244] bg-[#181825]">
@@ -157,7 +157,7 @@ function ProblemSidebar({ problems, selected, onSelect, isCollapsed, onToggle })
 }
 
 // ─── Problem Description Panel ─────────────────────────────────────────────────
-function ProblemPane({ problem }) {
+const ProblemPane = memo(function ProblemPane({ problem }) {
   if (!problem) return null
   return (
     <div className="overflow-y-auto h-full px-5 py-4 space-y-4 text-sm text-[#cdd6f4]">
@@ -180,7 +180,7 @@ function ProblemPane({ problem }) {
       </div>
     </div>
   )
-}
+})
 
 // ─── Test Results Panel ───────────────────────────────────────────────────────
 function TestResultsPanel({ testResults }) {
@@ -492,12 +492,8 @@ function LearningTab({ misconception, recurrenceCount, sameStreak, agentLogs }) 
   useEffect(() => {
     if (!misconception?.id) return
     const attemptsUrl = `${API_BASE}/attempts/test-user-1/${encodeURIComponent(misconception.id)}`
-    console.log('[LearningTab] fetching attempts:', attemptsUrl)
     axios.get(attemptsUrl)
-      .then((response) => {
-        console.log('[LearningTab] attempts response:', { status: response.status, body: response.data })
-        setAttempts(response.data)
-      })
+      .then((response) => setAttempts(response.data))
       .catch(() => setAttempts([]))
   }, [misconception?.id, recurrenceCount])
   const judge = agentLogs.find((line) => line.startsWith('[JUDGE]'))
@@ -601,7 +597,7 @@ function App() {
   const [chatInput, setChatInput] = useState('')
   const [chatHistory, setChatHistory] = useState([
     {
-      role: 'bot',
+      role: 'assistant',
       content: "Hello! I'm your Socratic Tutor. Pick a problem, write your solution, and hit Submit!",
     },
   ])
@@ -616,7 +612,7 @@ function App() {
   const [sameStreak, setSameStreak] = useState(false)
   const miscHistory = useRef([])  // frontend-side recurrence tracker
 
-  const handleSendChat = async () => {
+  const handleSendChat = useCallback(async () => {
     const text = chatInput.trim()
     if (!text || isChatLoading) return
 
@@ -625,51 +621,31 @@ function App() {
     setChatHistory(updatedHistory)
     setChatInput('')
     setIsChatLoading(true)
-
-        try {
-      const response = await axios.post(`${API_BASE}/chat`, {
-        messages: updatedHistory.map((m) => ({
-          role: m.role === 'bot' ? 'assistant' : m.role,
-          content: m.content,
-        })),
-      })
-      setChatHistory((prev) => [
-        ...prev,
-        { role: 'bot', content: response.data.reply },
-      ])
+    try {
+      // History already uses 'user'/'assistant' — send directly, no remapping needed
+      const response = await axios.post(`${API_BASE}/chat`, { messages: updatedHistory })
+      setChatHistory((prev) => [...prev, { role: 'assistant', content: response.data.reply }])
     } catch (err) {
       const msg = err.response?.data?.detail ?? err.message ?? 'Unknown error.'
-      setChatHistory((prev) => [
-        ...prev,
-        { role: 'bot', content: `⚠️ Error: ${msg}` },
-      ])
+      setChatHistory((prev) => [...prev, { role: 'assistant', content: `⚠️ Error: ${msg}` }])
     } finally {
       setIsChatLoading(false)
     }
-  }
+  }, [chatInput, chatHistory, isChatLoading])
 
-  const handleSelectProblem = (problem) => {
+  const handleSelectProblem = useCallback((problem) => {
     setSelectedProblem(problem)
     setCode(problem.starterCode)
     setTestResults(null)
-    setChatHistory([
-      {
-        role: 'bot',
-        content: `Let's tackle **${problem.title}**! Read the problem description, write your solution, then hit Submit.`,
-      },
-    ])
-    setAgentLogs([
-      `> Problem loaded: ${problem.title} [${problem.difficulty}]`,
-      '> Awaiting code submission…',
-      '> _',
-    ])
+    setChatHistory([{ role: 'assistant', content: `Let's tackle **${problem.title}**! Read the problem description, write your solution, then hit Submit.` }])
+    setAgentLogs([`> Problem loaded: ${problem.title} [${problem.difficulty}]`, '> Awaiting code submission…', '> _'])
     setMisconception(null)
     setRecurrenceCount(0)
     setSameStreak(false)
     miscHistory.current = []
-  }
+  }, [])
 
-  const handleSubmitCode = async () => {
+  const handleSubmitCode = useCallback(async () => {
     setIsLoading(true)
     setChatHistory((prev) => [
       ...prev,
@@ -693,31 +669,18 @@ function App() {
         setTestResults(data.test_results)
       }
 
-      // Build agent log lines from contract fields: critic, defender, judge
-      const logs = []
-      if (data.critic)   logs.push(`[CRITIC] ${data.critic}`)
-      if (data.defender) logs.push(`[DEFENDER] ${data.defender}`)
-      if (data.judge)    logs.push(`[JUDGE] ${data.judge}`)
-      // Fallback: legacy agent_logs array if backend still returns old shape
-      const agentLines = logs.length > 0 ? logs : (() => {
-        const lines = Array.isArray(data.agent_logs) ? [...data.agent_logs] : []
-        // Replace hardcoded Judge placeholder with actual tutor_response
-        const judgeIdx = lines.reduce((last, l, i) => l.startsWith('[JUDGE]') ? i : last, -1)
-        if (judgeIdx !== -1 && data.tutor_response)
-          lines[judgeIdx] = `[JUDGE] ${data.tutor_response}`
-        return lines
-      })()
+      // agent_logs is the contract field; ensure the JUDGE line shows tutor_response
+      const agentLines = Array.isArray(data.agent_logs) ? [...data.agent_logs] : []
+      const judgeIdx = agentLines.reduce((last, l, i) => l.startsWith('[JUDGE]') ? i : last, -1)
+      if (judgeIdx !== -1 && data.tutor_response)
+        agentLines[judgeIdx] = `[JUDGE] ${data.tutor_response}`
 
       if (agentLines.length > 0) {
         setAgentLogs([...agentLines, '> _'])
       }
-      // Judge hint — contract: data.judge, legacy fallback: data.tutor_response
-      const hint = data.judge ?? data.tutor_response
+      const hint = data.tutor_response
       if (hint) {
-        setChatHistory((prev) => [
-          ...prev,
-          { role: 'bot', content: hint },
-        ])
+        setChatHistory((prev) => [...prev, { role: 'assistant', content: hint }])
       }
       // Misconception — always set after submission; use fallback if id missing
       const mid = data.misconception?.id || 'unclassified-misconception'
@@ -731,15 +694,12 @@ function App() {
       setSameStreak(streak)
     } catch (err) {
       const msg = err.response?.data?.detail ?? err.message ?? 'Unknown error.'
-      setChatHistory((prev) => [
-        ...prev,
-        { role: 'bot', content: `⚠️ Error: ${msg}` },
-      ])
+      setChatHistory((prev) => [...prev, { role: 'assistant', content: `⚠️ Error: ${msg}` }])
       setAgentLogs([`> [error] ${msg}`, '> _'])
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [code, selectedProblem])
 
   return (
     <div className="flex h-screen w-screen bg-[#1e1e2e] text-[#cdd6f4] overflow-hidden">

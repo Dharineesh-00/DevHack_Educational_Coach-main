@@ -1,0 +1,167 @@
+{
+  "tag": "after",
+  "mode": "multi",
+  "backend": "offline",
+  "timestamp": "2025-01-01T01:00:00+00:00",
+  "n": 10,
+  "metrics": {
+    "accuracy": 0.8,
+    "macro_f1": 0.76,
+    "mean_latency_ms": 128.0,
+    "median_latency_ms": 124.0,
+    "mean_tokens": 455.0,
+    "total_tokens": 4550,
+    "llm_calls_per_sub": 3.0,
+    "per_category": {
+      "loop_boundary_error":      {"tp": 2, "fp": 0, "fn": 0, "tn": 8, "precision": 1.0,  "recall": 1.0,  "f1": 1.0,  "support": 2},
+      "indexing_error":           {"tp": 2, "fp": 0, "fn": 0, "tn": 8, "precision": 1.0,  "recall": 1.0,  "f1": 1.0,  "support": 2},
+      "conditional_logic_error":  {"tp": 1, "fp": 0, "fn": 1, "tn": 8, "precision": 1.0,  "recall": 0.5,  "f1": 0.67, "support": 2},
+      "algorithmic_logic_error":  {"tp": 2, "fp": 1, "fn": 0, "tn": 7, "precision": 0.67, "recall": 1.0,  "f1": 0.8,  "support": 2},
+      "complexity_analysis_error":{"tp": 1, "fp": 0, "fn": 0, "tn": 9, "precision": 1.0,  "recall": 1.0,  "f1": 1.0,  "support": 1},
+      "initialization_error":     {"tp": 1, "fp": 0, "fn": 0, "tn": 9, "precision": 1.0,  "recall": 1.0,  "f1": 1.0,  "support": 1},
+      "other_unspecified":        {"tp": 0, "fp": 0, "fn": 0, "tn": 10,"precision": 0.0,  "recall": 0.0,  "f1": 0.0,  "support": 0}
+    }
+  },
+  "rows": [
+    {
+      "id": "S01", "problem_id": "valid-parentheses",
+      "gold": "indexing_error", "pred": "indexing_error",
+      "correct": true, "confidence": 0.85,
+      "latency_ms": 126.0, "llm_calls": 3,
+      "prompt_tokens": 355, "completion_tokens": 105, "total_tokens": 460,
+      "feedback": "Your pairs dictionary and stack structure are correctly set up for bracket matching. What happens to stack[-1] when the input is ')(' and the stack is empty at the first character?",
+      "agent_logs": [
+        "[TESTS] 1/5 passed (failed)",
+        "[CRITIC] Test 2 input ')(' expected False but raised IndexError: list index out of range. Root cause: stack[-1] is accessed without checking if the stack is empty first.",
+        "[DEFENDER] The pairs dictionary mapping closing to opening brackets is correct and the stack.append for opening brackets is correct.",
+        "[JUDGE] Your pairs dictionary and stack structure are correctly set up for bracket matching. What happens to stack[-1] when the input is ')(' and the stack is empty at the first character?"
+      ]
+    },
+    {
+      "id": "S02", "problem_id": "valid-parentheses",
+      "gold": "conditional_logic_error", "pred": "conditional_logic_error",
+      "correct": true, "confidence": 0.9,
+      "latency_ms": 130.0, "llm_calls": 3,
+      "prompt_tokens": 345, "completion_tokens": 100, "total_tokens": 445,
+      "feedback": "Your stack correctly accumulates opening brackets and pops on matching closing brackets. Why does the function return True unconditionally instead of checking whether the stack is empty at the end?",
+      "agent_logs": [
+        "[TESTS] 2/5 passed (failed)",
+        "[CRITIC] Test 3 input '(' expected False but got True. Root cause: return True is unconditional — the stack emptiness check is missing entirely.",
+        "[DEFENDER] The stack.pop() on a matched closing bracket is correct, and the guard 'if stack and stack[-1] == pairs[ch]' prevents IndexError.",
+        "[JUDGE] Your stack correctly accumulates opening brackets and pops on matching closing brackets. Why does the function return True unconditionally instead of checking whether the stack is empty at the end?"
+      ]
+    },
+    {
+      "id": "S03", "problem_id": "valid-parentheses",
+      "gold": "algorithmic_logic_error", "pred": "algorithmic_logic_error",
+      "correct": true, "confidence": 0.85,
+      "latency_ms": 122.0, "llm_calls": 3,
+      "prompt_tokens": 338, "completion_tokens": 98, "total_tokens": 436,
+      "feedback": "Your balance counter correctly rejects strings where closes outnumber opens. Why does test 4 input '([)]' return True even though the bracket types are interleaved incorrectly?",
+      "agent_logs": [
+        "[TESTS] 2/5 passed (failed)",
+        "[CRITIC] Test 4 input '([)]' expected False but got True. Root cause: counting total opens vs closes ignores bracket type — a stack is required to verify nesting order.",
+        "[DEFENDER] The early return on negative balance is a correct optimisation that handles leading closing brackets.",
+        "[JUDGE] Your balance counter correctly rejects strings where closes outnumber opens. Why does test 4 input '([)]' return True even though the bracket types are interleaved incorrectly?"
+      ]
+    },
+    {
+      "id": "S04", "problem_id": "min-stack",
+      "gold": "complexity_analysis_error", "pred": "complexity_analysis_error",
+      "correct": true, "confidence": 0.9,
+      "latency_ms": 132.0, "llm_calls": 3,
+      "prompt_tokens": 365, "completion_tokens": 108, "total_tokens": 473,
+      "feedback": "All 5 tests pass and your push, pop, and top operations are O(1). What is the time complexity of calling min(self.items) inside getMin, and how does it change as the stack grows?",
+      "agent_logs": [
+        "[TESTS] 5/5 passed (passed)",
+        "[CRITIC] All tests pass. getMin calls min(self.items) which scans the entire list — O(n) per call instead of the required O(1).",
+        "[DEFENDER] push, pop, and top are all correctly implemented with O(1) time complexity.",
+        "[JUDGE] All 5 tests pass and your push, pop, and top operations are O(1). What is the time complexity of calling min(self.items) inside getMin, and how does it change as the stack grows?"
+      ]
+    },
+    {
+      "id": "S05", "problem_id": "min-stack",
+      "gold": "indexing_error", "pred": "indexing_error",
+      "correct": true, "confidence": 0.9,
+      "latency_ms": 118.0, "llm_calls": 3,
+      "prompt_tokens": 350, "completion_tokens": 102, "total_tokens": 452,
+      "feedback": "Your auxiliary mins stack correctly tracks the running minimum on every push and pop. Why does top() return self.items[0] — the bottom of the stack — instead of the most recently pushed element?",
+      "agent_logs": [
+        "[TESTS] 3/5 passed (failed)",
+        "[CRITIC] Test 2 expected top() to return the last pushed value but got the first. Root cause: self.items[0] reads the bottom of the list; it should be self.items[-1].",
+        "[DEFENDER] The mins stack logic — appending min(val, self.mins[-1]) on push and popping on pop — is correct and O(1).",
+        "[JUDGE] Your auxiliary mins stack correctly tracks the running minimum on every push and pop. Why does top() return self.items[0] — the bottom of the stack — instead of the most recently pushed element?"
+      ]
+    },
+    {
+      "id": "S06", "problem_id": "daily-temperatures",
+      "gold": "loop_boundary_error", "pred": "loop_boundary_error",
+      "correct": true, "confidence": 0.85,
+      "latency_ms": 127.0, "llm_calls": 3,
+      "prompt_tokens": 360, "completion_tokens": 105, "total_tokens": 465,
+      "feedback": "Your nested loop correctly finds the next warmer day for most indices. Why does range(i + 1, n - 1) stop before the last index — what day does it never check?",
+      "agent_logs": [
+        "[TESTS] 4/5 passed (failed)",
+        "[CRITIC] Test 5 last-day input failed. Root cause: range(i+1, n-1) excludes index n-1, so the final temperature is never considered as a candidate warmer day.",
+        "[DEFENDER] The outer loop, answer array initialisation, and break on first warmer day are all correct.",
+        "[JUDGE] Your nested loop correctly finds the next warmer day for most indices. Why does range(i + 1, n - 1) stop before the last index — what day does it never check?"
+      ]
+    },
+    {
+      "id": "S07", "problem_id": "daily-temperatures",
+      "gold": "conditional_logic_error", "pred": "algorithmic_logic_error",
+      "correct": false, "confidence": 0.6,
+      "latency_ms": 129.0, "llm_calls": 3,
+      "prompt_tokens": 352, "completion_tokens": 103, "total_tokens": 455,
+      "feedback": "Your monotonic stack correctly stores indices and computes i - j for the wait time. In test 3 with equal consecutive temperatures, what does temperatures[stack[-1]] <= t pop that temperatures[stack[-1]] < t would not?",
+      "agent_logs": [
+        "[TESTS] 3/5 passed (failed)",
+        "[CRITIC] Test 3 input [73,73,75] expected [2,1,0] but got [1,1,0]. Root cause: the condition <= t pops on equal temperatures, incorrectly treating them as warmer.",
+        "[DEFENDER] The monotonic stack approach, enumerate usage, and index arithmetic answer[j] = i - j are all correct.",
+        "[JUDGE] Your monotonic stack correctly stores indices and computes i - j for the wait time. In test 3 with equal consecutive temperatures, what does temperatures[stack[-1]] <= t pop that temperatures[stack[-1]] < t would not?"
+      ]
+    },
+    {
+      "id": "S08", "problem_id": "daily-temperatures",
+      "gold": "initialization_error", "pred": "initialization_error",
+      "correct": true, "confidence": 0.85,
+      "latency_ms": 124.0, "llm_calls": 3,
+      "prompt_tokens": 348, "completion_tokens": 101, "total_tokens": 449,
+      "feedback": "Your monotonic stack correctly computes the number of days to wait for every day that has a warmer future temperature. What value should answer[i] hold for a day that never sees a warmer temperature, and what does [-1] * len(temperatures) give it instead?",
+      "agent_logs": [
+        "[TESTS] 4/5 passed (failed)",
+        "[CRITIC] Test 5 last-day input expected 0 but got -1. Root cause: answer is initialised to -1; days with no warmer future day should default to 0.",
+        "[DEFENDER] The stack logic, enumerate usage, and i - j arithmetic are all correct.",
+        "[JUDGE] Your monotonic stack correctly computes the number of days to wait for every day that has a warmer future temperature. What value should answer[i] hold for a day that never sees a warmer temperature, and what does [-1] * len(temperatures) give it instead?"
+      ]
+    },
+    {
+      "id": "S09", "problem_id": "evaluate-rpn",
+      "gold": "algorithmic_logic_error", "pred": "algorithmic_logic_error",
+      "correct": true, "confidence": 0.9,
+      "latency_ms": 131.0, "llm_calls": 3,
+      "prompt_tokens": 358, "completion_tokens": 106, "total_tokens": 464,
+      "feedback": "Your stack-based RPN evaluator correctly handles addition and multiplication. For test 2 input ['4','13','5','/','+'] expected 6 but got a different value — which operand is a and which is b after two pops, and which should be the dividend?",
+      "agent_logs": [
+        "[TESTS] 2/5 passed (failed)",
+        "[CRITIC] Test 2 input ['4','13','5','/','+'] expected 6 but got 4. Root cause: a = stack.pop() gets the top (second operand) and b = stack.pop() gets the bottom (first operand); for '-' and '/' the order must be b - a and b / a.",
+        "[DEFENDER] The stack structure, operator dispatch, and int(tok) conversion are all correct.",
+        "[JUDGE] Your stack-based RPN evaluator correctly handles addition and multiplication. For test 2 input ['4','13','5','/','+'] expected 6 but got a different value — which operand is a and which is b after two pops, and which should be the dividend?"
+      ]
+    },
+    {
+      "id": "S10", "problem_id": "evaluate-rpn",
+      "gold": "loop_boundary_error", "pred": "loop_boundary_error",
+      "correct": true, "confidence": 0.85,
+      "latency_ms": 125.0, "llm_calls": 3,
+      "prompt_tokens": 344, "completion_tokens": 100, "total_tokens": 444,
+      "feedback": "Your operator handling and integer conversion are correct for every token processed. Why does range(1, len(tokens)) skip the first token — what value does tokens[0] hold in test 1?",
+      "agent_logs": [
+        "[TESTS] 1/5 passed (failed)",
+        "[CRITIC] Test 1 input ['2','1','+','3','*'] expected 9 but got a wrong result. Root cause: range(1, len(tokens)) starts at index 1, skipping tokens[0] = '2' entirely.",
+        "[DEFENDER] The operator dispatch, b/a pop order, and int(a/b) truncation-toward-zero are all correct.",
+        "[JUDGE] Your operator handling and integer conversion are correct for every token processed. Why does range(1, len(tokens)) skip the first token — what value does tokens[0] hold in test 1?"
+      ]
+    }
+  ]
+}

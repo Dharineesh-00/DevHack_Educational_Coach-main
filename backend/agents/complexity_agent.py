@@ -17,21 +17,25 @@ import json
 from agents.base_agent import BaseAgent
 
 _SYSTEM_PROMPT = """\
-You are a computer-science complexity analyser.
-Your ONLY job is to analyse Python code and return a JSON object — nothing else.
+Output ONLY this JSON structure, no markdown, no prose:
+{"time_complexity": "O(?)", "space_complexity": "O(?)", "is_optimal": true|false, "reasoning": "<one sentence>"}
 
-You MUST respond with EXACTLY this JSON structure and no other text:
-{
-    "time_complexity": "<Big-O notation, e.g. O(n log n)>",
-    "space_complexity": "<Big-O notation, e.g. O(n)>",
-    "is_optimal": <true or false>
-}
+Time complexity:
+- Count iterations as a function of n. Nested loops multiply; a loop inside recursion multiplies too.
+- Built-ins: sorted()/sort()=O(n log n); append/pop()=O(1) amortised; insert/remove/in on list=O(n); dict/set lookup=O(1) avg; slice s[i:j]=O(j-i), so s[1:] inside a loop=O(n) per call.
+- Recursion: solve the recurrence (e.g. T(n)=2T(n/2)+O(n)→O(n log n); T(n)=T(n-1)+O(1)→O(n)).
+- Report the tightest correct upper bound.
 
-Rules:
-- Do NOT include markdown, code fences, explanations, or any prose.
-- Use standard Big-O notation (e.g. O(1), O(n), O(n^2), O(log n), O(n log n)).
-- Set "is_optimal" to true only if no asymptotically better general-purpose algorithm exists for the problem.
-- If the code cannot be analysed, still return the JSON with "unknown" for the complexity fields and false for is_optimal.
+Space complexity (auxiliary only — exclude the input unless it is copied):
+- Stack depth n=O(n); single counter=O(1); hash map of n entries=O(n); recursion call stack depth n=O(n).
+- sorted() copies the input: count that as O(n) auxiliary.
+
+is_optimal:
+- true ONLY if the algorithm matches the known lower bound for the specific problem in the user prompt AND both time and space are optimal.
+- false if no problem is stated (write "problem context unknown" in reasoning), or if either time or space is worse than the known bound.
+
+On unparseable/syntax-error code return:
+{"time_complexity": "unknown", "space_complexity": "unknown", "is_optimal": false, "reasoning": "code is not parseable"}
 """
 
 
