@@ -99,6 +99,10 @@ class OrchestrationResult:
     # --- Real test execution results ---
     test_results: TestResults | None = None
 
+    # --- Confidence breakdown (C = 0.4M + 0.3S + 0.3E) ---
+    misconception_model_confidence: float = 0.0
+    confidence_band: str = ""
+
     # --- Cost / provenance (for evaluation) ---
     eval_mode: str = "multi"
     llm_backend: str = ""
@@ -133,22 +137,59 @@ async def _safe_generate(
         return fallback
 
 
-def _parse_misconception(raw: str, allowed_ids: set[str]) -> tuple[str, float]:
-    """Extract {"id": ..., "confidence": ...} from a model reply, tolerating extra text."""
+def _parse_misconception(raw: str, allowed_ids: set[str]) -> tuple[str, float, int | None]:
+    """Extract {"id", "confidence", "line"} from a model reply, tolerating extra text."""
     match = re.search(r"\{.*?\}", raw or "", re.DOTALL)
     if match:
         try:
             data = _json.loads(match.group(0))
             mid = str(data.get("id") or data.get("misconception_id") or "").strip()
             if mid in allowed_ids:
-                return mid, max(0.0, min(1.0, float(data.get("confidence", 0.5))))
+                try:
+                    line = int(data.get("line"))
+                except (TypeError, ValueError):
+                    line = None
+                return mid, max(0.0, min(1.0, float(data.get("confidence", 0.5)))), line
         except (ValueError, TypeError):
             pass
     # Last resort: a bare taxonomy id somewhere in the text.
     for mid in allowed_ids:
         if mid != FALLBACK_ID and mid in (raw or ""):
-            return mid, 0.5
-    return FALLBACK_ID, 0.5
+            return mid, 0.5, None
+    return FALLBACK_ID, 0.5, None
+
+
+def _first_code_line(code: str) -> int:
+    return next(
+        (i + 1 for i, ln in enumerate(code.splitlines()) if ln.strip() and not ln.strip().startswith("#")),
+        1,
+    )
+
+
+def weighted_confidence(
+    match_score: float, line: int | None, code: str, test_results: TestResults | None
+) -> tuple[float, int, str]:
+    """Paper Section IV-C: C = 0.4*M + 0.3*S + 0.3*E.
+
+    M  match between the faulty construct and the category (the model's own score, 0-1)
+    S  source-line evidence: 1.0 if the model named a real, non-blank line, else 0.0
+    E  execution evidence: 1.0 if a test failed or the code raised, 0.5 if every test
+       passed (complexity flaws are not visible in test output), 0.0 without tests
+
+    Returns (C, evidence_line, band) with band high (>=0.80), moderate (>=0.60) or low.
+    """
+    lines = code.splitlines()
+    valid_line = line is not None and 1 <= line <= len(lines) and bool(lines[line - 1].strip())
+    s = 1.0 if valid_line else 0.0
+    if test_results is None:
+        e = 0.0
+    elif test_results.status == "passed":
+        e = 0.5
+    else:
+        e = 1.0
+    c = round(0.4 * max(0.0, min(1.0, match_score)) + 0.3 * s + 0.3 * e, 2)
+    band = "high" if c >= 0.80 else "moderate" if c >= 0.60 else "low"
+    return c, (line if valid_line else _first_code_line(code)), band
 
 
 async def run(
@@ -283,17 +324,20 @@ async def run(
             f"Choose exactly ONE misconception category from this allowed list:\n"
             f"{misconception_options}\n"
             f"Respond with ONLY valid JSON (no markdown) in this exact shape: "
-            f'{{"id": "<one allowed id>", "confidence": <0.0-1.0>}}. '
+            f'{{"id": "<one allowed id>", "confidence": <0.0-1.0>, "line": <1-based line number of the faulty code>}}. '
             f"Do not invent a new id. No other text."
         )
         raw_misc = await _safe_generate(
             misconception_prompt,
-            {"max_tokens": 80, "temperature": 0.0},
+            {"max_tokens": 100, "temperature": 0.0},
             f'{{"id": "{FALLBACK_ID}", "confidence": 0.5}}',
             usage,
         )
         logger.info("[MISCONCEPTION RAW] %r", raw_misc)
-        misconception_id, misconception_confidence = _parse_misconception(raw_misc, allowed_ids)
+        misconception_id, model_confidence, model_line = _parse_misconception(raw_misc, allowed_ids)
+        misconception_confidence, evidence_line, confidence_band = weighted_confidence(
+            model_confidence, model_line, code, test_results
+        )
         recurrence_count = await repo.record_misconception(
             user_id=user_id,
             misconception_id=misconception_id,
@@ -335,6 +379,7 @@ async def run(
             f"Allowed misconception categories:\n{misconception_options}\n\n"
             f"Respond with ONLY valid JSON (no markdown) in this exact shape: "
             f'{{"id": "<one allowed id>", "confidence": <0.0-1.0>, '
+            f'"line": <1-based line number of the faulty code>, '
             f'"feedback": "<2-sentence Socratic hint, no code>"}}'
         )
         raw = await _safe_generate(
@@ -343,7 +388,10 @@ async def run(
             _json.dumps({"id": FALLBACK_ID, "confidence": 0.5, "feedback": judge_fallback}),
             usage,
         )
-        misconception_id, misconception_confidence = _parse_misconception(raw, allowed_ids)
+        misconception_id, model_confidence, model_line = _parse_misconception(raw, allowed_ids)
+        misconception_confidence, evidence_line, confidence_band = weighted_confidence(
+            model_confidence, model_line, code, test_results
+        )
         try:
             final_response = str(_json.loads(re.search(r"\{.*\}", raw, re.DOTALL).group(0)).get("feedback") or judge_fallback)
         except Exception:
@@ -355,10 +403,6 @@ async def run(
         )
 
     same_misconception_streak = recurrence_count >= 2
-    evidence_line = next(
-        (i + 1 for i, ln in enumerate(code.splitlines()) if ln.strip() and not ln.strip().startswith("#")),
-        1,
-    )
 
     # ------------------------------------------------------------------
     # Step 5 — Assemble agent logs + persist mastery signal
@@ -399,6 +443,8 @@ async def run(
         misconception_evidence_line=evidence_line,
         recurrence_count=recurrence_count,
         same_misconception_streak=same_misconception_streak,
+        misconception_model_confidence=model_confidence,
+        confidence_band=confidence_band,
         test_results=test_results,
         eval_mode=mode,
         llm_backend=llm_provider.get_llm().describe(),

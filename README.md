@@ -136,18 +136,24 @@ Each `/submit` response includes a `metrics` object with total latency, LLM call
 
 ---
 
-## Reproducing the paper's evaluation (Table V)
+## Reproducing the paper's evaluation (Tables V and VI)
 
-`backend/eval/submissions.json` holds 10 labelled incorrect submissions across the four problems (two per category where possible). The labels are a starting point: have both annotators confirm or change them before reporting numbers.
+`backend/eval/submissions.json` holds the 50 labelled incorrect submissions described in the paper: 8 each for loop boundary, indexing, conditional logic and algorithmic logic errors, and 6 each for complexity analysis, initialization and other errors, spread over the four problems. Each entry has the intended category and a one-line note naming the faulty construct. Have both annotators confirm or change the labels before reporting numbers.
 
 ```bash
 cd backend
+python eval/validate_submissions.py             # no LLM: every label agrees with the test outcome
+python -m pytest tests                          # includes offline recurrence + metric checks
 python eval/run_benchmark.py                    # single-prompt vs multi-agent, uses .env
 python eval/run_benchmark.py --repeats 3        # average over 3 runs
 python eval/run_benchmark.py --delay 2          # slow down for free-tier rate limits
 ```
 
-It prints and saves (`eval/results/*.md` and `*.json`) accuracy, macro-F1, a one-vs-rest confusion matrix per category (TP/FP/FN/TN, precision, recall, F1), mean/median latency per submission and token consumption, for both configurations on the same model and inputs.
+`validate_submissions.py` checks that each complexity-error submission passes every test (its flaw is cost, not output) and that every other submission fails at least one test.
+
+`run_benchmark.py` prints and saves (`eval/results/*.md` and `*.json`) accuracy, macro precision/recall/F1, a one-vs-rest table per category (TP/FP/FN/TN, precision, recall, F1), mean/median latency and tokens per submission for both configurations on the same model and inputs, a side-by-side comparison with the numbers printed in the paper, and the exact settings used (provider, model, sampling, git commit). With Ollama, token counts are estimated as characters / 4 because the local API call does not return usage.
+
+The classifier reports a category, the model's own match score M and the faulty line. The stored confidence is the paper's weighted score C = 0.4M + 0.3S + 0.3E, where S is 1 when the model names a real code line, and E is 1 when a test failed or the code raised (0.5 when every test passed).
 
 ---
 
