@@ -143,11 +143,14 @@ Each `/submit` response includes a `metrics` object with total latency, LLM call
 ```bash
 cd backend
 python eval/validate_submissions.py             # no LLM: every label agrees with the test outcome
+python eval/verify_paper_claims.py              # no LLM: every claim in the paper vs the code (PASS/WARN/FAIL/PENDING)
 python -m pytest tests                          # includes offline recurrence + metric checks
 python eval/run_benchmark.py                    # single-prompt vs multi-agent, uses .env
 python eval/run_benchmark.py --repeats 3        # average over 3 runs
 python eval/run_benchmark.py --delay 2          # slow down for free-tier rate limits
 ```
+
+`verify_paper_claims.py` lists each concrete claim of the paper (problem count, stack, endpoints, providers, pipeline order, confidence formula, recurrence tracking, dataset split, kappa, Tables V and VI) with an automated check, and compares Table V with the newest full live benchmark in `eval/results/`.
 
 `validate_submissions.py` checks that each complexity-error submission passes every test (its flaw is cost, not output) and that every other submission fails at least one test.
 
