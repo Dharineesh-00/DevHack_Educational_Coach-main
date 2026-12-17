@@ -143,6 +143,7 @@ async def run_mode(mode: str, subs: list[dict], delay: float) -> dict:
             "latency_ms": round(wall, 1),
             "llm_latency_ms_sum": r.llm_latency_ms,
             "rate_limit_wait_ms": r.rate_limit_wait_ms,
+            "agent_timings_ms": r.agent_timings_ms or {},
             "llm_calls": r.llm_calls,
             "prompt_tokens": r.prompt_tokens,
             "completion_tokens": r.completion_tokens,
@@ -165,8 +166,24 @@ async def run_mode(mode: str, subs: list[dict], delay: float) -> dict:
         "total_tokens": sum(tok),
         "llm_calls_per_submission": statistics.mean(x["llm_calls"] for x in rows),
         "llm_errors": sum(1 for x in rows if x["llm_calls"] == 0),
+        "agent_timings_ms": agent_timing_summary(rows),
     })
     return {"metrics": metrics, "rows": rows}
+
+
+def agent_timing_summary(rows: list[dict]) -> dict:
+    """Mean and median wall time per agent/stage across submissions."""
+    names: list[str] = []
+    for x in rows:
+        for k in x.get("agent_timings_ms", {}):
+            if k not in names:
+                names.append(k)
+    out = {}
+    for k in names:
+        vals = [x["agent_timings_ms"][k] for x in rows if k in x.get("agent_timings_ms", {})]
+        out[k] = {"mean": statistics.mean(vals), "median": statistics.median(vals),
+                  "min": min(vals), "max": max(vals), "n": len(vals)}
+    return out
 
 
 def to_markdown(report: dict) -> str:
@@ -191,6 +208,14 @@ def to_markdown(report: dict) -> str:
     row("Total tokens", lambda m: f"{m['total_tokens']}")
     row("LLM calls / submission", lambda m: f"{m['llm_calls_per_submission']:.1f}")
     row("Submissions with no LLM reply", lambda m: f"{m['llm_errors']}")
+    out += ["", "## Time per agent (ms, rate-limit waits excluded)", "",
+            "| Mode | Stage | Mean | Median | Min | Max | n |", "|---|---|---|---|---|---|---|"]
+    for mode in report["modes"]:
+        for stage, s in report["results"][mode]["metrics"].get("agent_timings_ms", {}).items():
+            out.append(f"| {mode} | {stage} | {s['mean']:.0f} | {s['median']:.0f} | {s['min']:.0f} | {s['max']:.0f} | {s['n']} |")
+    if "multi" in report["modes"]:
+        out += ["", "In multi mode the Critic runs first; the Defender and the classifier then run in parallel, "
+                "so the multi-agent latency is about tests + critic + max(defender, classifier) + judge."]
     out += ["", "## Measured vs paper (Table V)", "", "| Measure | Mode | Paper | Measured | Difference |", "|---|---|---|---|---|"]
     for mode in report["modes"]:
         m, c = report["results"][mode]["metrics"], PAPER_CLAIMS.get(mode, {})
@@ -258,6 +283,7 @@ async def main() -> None:
                 "total_tokens": sum(tok),
                 "llm_calls_per_submission": statistics.mean(x["llm_calls"] for x in rows),
                 "llm_errors": sum(1 for x in rows if x["llm_calls"] == 0),
+                "agent_timings_ms": agent_timing_summary(rows),
                 "accuracy_per_repeat": [run["metrics"]["accuracy"] for run in runs],
             })
             results[mode] = {"metrics": m, "rows": rows}

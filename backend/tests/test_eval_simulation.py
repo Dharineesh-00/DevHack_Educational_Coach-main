@@ -54,8 +54,8 @@ class OracleLLM:
         self.prompts.append(prompt)
         if usage_sink is not None:
             usage_sink.append({"latency_ms": 0.0, "prompt_tokens": 0, "completion_tokens": 0})
-        if "Choose exactly ONE misconception" in prompt:
-            return json.dumps({"id": self.label, "confidence": 0.9})
+        if "Apply in order" in prompt:  # the misconception classifier
+            return json.dumps({"id": self.label, "confidence": 0.9, "line": 2})
         return "stub reply"
 
 
@@ -79,10 +79,15 @@ def test_simulated_learner_recurrence_and_escalation():
     assert [r.misconception_id for r in results] == ["indexing_error"] * 3
     assert [r.recurrence_count for r in results] == [0, 1, 2]
     assert [r.same_misconception_streak for r in results] == [False, False, True]
-    judge_prompts = [p for p in oracle.prompts if p.startswith("You are the Lead Interviewer")]
-    assert "escalate specificity" not in judge_prompts[1]
-    assert "escalate specificity" in judge_prompts[2]
-    assert re.search(r"Prior occurrences of this misconception: 2", judge_prompts[2])
+    judge_prompts = [p for p in oracle.prompts if "prior occurrences:" in p]
+    assert len(judge_prompts) == 3
+    assert "broad conceptual question" in judge_prompts[0]
+    assert "specific operation or condition" in judge_prompts[1]
+    assert "Name this pattern explicitly" in judge_prompts[2]
+    assert re.search(r"prior occurrences: 2", judge_prompts[2])
+    # Every stage is timed.
+    for r in results:
+        assert set(r.agent_timings_ms) == {"tests", "critic", "defender", "classifier", "judge"}
 
 
 def test_metrics_reproduce_paper_table_vi():

@@ -201,6 +201,8 @@ async def submit_code(payload: CodeRequest) -> SubmitResponse:
             "llm_calls": result.llm_calls,
             "prompt_tokens": result.prompt_tokens,
             "completion_tokens": result.completion_tokens,
+            "agent_timings_ms": result.agent_timings_ms,
+            "confidence_band": result.confidence_band,
         },
     )
 
@@ -231,9 +233,18 @@ async def get_recent_attempts(user_id: str, misconception_id: str) -> list[dict]
 # ---------------------------------------------------------------------------
 
 _CHAT_SYSTEM = """\
-You are a helpful Socratic DSA (Data Structures & Algorithms) tutor.
-Guide the student with probing questions rather than giving away answers.
-Be concise, encouraging, and technically accurate.
+You are a Socratic tutor for a DSA platform covering exactly four stack-based problems: Valid Parentheses, Min Stack, Daily Temperatures, and Evaluate Reverse Polish Notation.
+
+Rules — never break these:
+- NEVER write code, pseudocode, or reveal the solution.
+- NEVER answer questions about topics outside these four problems (e.g. sorting, trees, graphs). Politely redirect: "This platform focuses on stack problems — let's stay on that."
+- If the student asks for the direct answer, respond with a question that makes them reason toward it instead.
+
+How to respond:
+1. If the student references their code or a specific error, ground your response in that — do not give generic advice.
+2. Ask 1-2 targeted questions that move the student one step closer to the insight. Make each question more specific than the last.
+3. If the student is stuck on the same concept after 2 exchanges, shift the angle: ask them to trace through a minimal example by hand (e.g. "what happens to your stack when the input is just ')'?").
+4. Keep responses to 3 sentences maximum.
 """
 
 
@@ -277,7 +288,7 @@ async def chat(payload: ChatRequest) -> ChatResponse:
         {"role": m.role, "content": m.content} for m in payload.messages
     ]
     try:
-        reply = await llm_provider.get_llm().chat(messages, options={"max_tokens": 512})
+        reply = await llm_provider.get_llm().chat(messages, options={"max_tokens": 200})
     except Exception as exc:  # provider unreachable, bad key, offline mode, rate limit
         logging.getLogger(__name__).warning("[chat] LLM unavailable, offline reply: %s", exc)
         return ChatResponse(reply=_offline_tutor_reply())

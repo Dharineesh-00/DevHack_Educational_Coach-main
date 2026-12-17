@@ -99,15 +99,17 @@ class OrchestrationResult:
     # --- Real test execution results ---
     test_results: TestResults | None = None
 
-    # --- Confidence breakdown (C = 0.4M + 0.3S + 0.3E) ---
-    misconception_model_confidence: float = 0.0
-    confidence_band: str = ""
-
     # --- Cost / provenance (for evaluation) ---
     eval_mode: str = "multi"
     llm_backend: str = ""
     llm_latency_ms: float = 0.0
     rate_limit_wait_ms: float = 0.0
+    # Wall time per stage in ms: tests, critic, defender, classifier, judge (multi)
+    # or tests, single (single-prompt). Rate-limit waits are excluded.
+    agent_timings_ms: dict | None = None
+    # Confidence breakdown (C = 0.4M + 0.3S + 0.3E)
+    misconception_model_confidence: float = 0.0
+    confidence_band: str = ""
     total_latency_ms: float = 0.0
     llm_calls: int = 0
     prompt_tokens: int = 0
@@ -125,20 +127,43 @@ async def _safe_generate(
     fallback: str = "",
     usage_sink: list | None = None,
     system: str = "",
+    agent: str = "",
+    timings: dict | None = None,
 ) -> str:
-    """Generate an LLM response; return ``fallback`` if the provider is unavailable."""
+    """Generate an LLM response; return ``fallback`` if the provider is unavailable.
+
+    When ``agent`` and ``timings`` are given, the agent's wall time in ms (minus any
+    provider rate-limit waits) is stored in ``timings[agent]`` and each usage record
+    is tagged with the agent name.
+    """
+    calls: list[dict] = []
+    t0 = time.perf_counter()
     try:
         reply = await llm_provider.get_llm().generate(
-            prompt, system=system, options=options or _FAST_OPTS, usage_sink=usage_sink
+            prompt, system=system, options=options or _FAST_OPTS, usage_sink=calls
         )
         clean = (reply or "").strip()
-        return clean if clean else fallback
+        result = clean if clean else fallback
     except Exception as exc:  # provider down, bad key, rate limit, offline mode ...
         logger.warning("[orchestrator] LLM generation failed, using fallback: %s", exc)
-        return fallback
+        result = fallback
+    elapsed = (time.perf_counter() - t0) * 1000 - sum(c.get("rate_limit_wait_ms", 0.0) for c in calls)
+    for c in calls:
+        c["agent"] = agent
+    if usage_sink is not None:
+        usage_sink.extend(calls)
+    if timings is not None and agent:
+        timings[agent] = round(elapsed, 1)
+    return result
 
 
-def _parse_misconception(raw: str, allowed_ids: set[str]) -> tuple[str, float, int | None]:
+def _parse_misconception(raw: str, allowed_ids: set[str]) -> tuple[str, float]:
+    """Extract (id, confidence) from a model reply, tolerating extra text."""
+    mid, conf, _line = _parse_classifier_reply(raw, allowed_ids)
+    return mid, conf
+
+
+def _parse_classifier_reply(raw: str, allowed_ids: set[str]) -> tuple[str, float, int | None]:
     """Extract {"id", "confidence", "line"} from a model reply, tolerating extra text."""
     match = re.search(r"\{.*?\}", raw or "", re.DOTALL)
     if match:
@@ -165,6 +190,10 @@ def _first_code_line(code: str) -> int:
         (i + 1 for i, ln in enumerate(code.splitlines()) if ln.strip() and not ln.strip().startswith("#")),
         1,
     )
+
+
+def _numbered(code: str) -> str:
+    return "\n".join(f"{i:>3}| {ln}" for i, ln in enumerate(code.splitlines(), start=1))
 
 
 def weighted_confidence(
@@ -207,6 +236,7 @@ async def run(
     mode = _eval_mode(eval_mode)
     t_start = time.perf_counter()
     usage: list[dict] = []
+    timings: dict[str, float] = {}
 
     # ------------------------------------------------------------------
     # Step 1 — Deterministic Test Execution via Piston
@@ -214,6 +244,7 @@ async def run(
     problem = get_problem(problem_id)
     test_results: TestResults | None = None
 
+    t_tests = time.perf_counter()
     if problem is not None:
         test_results = await run_deterministic_tests(
             piston_client=_piston,
@@ -242,6 +273,8 @@ async def run(
         _SEP, exit_code, exec_language, exec_version,
         stdout.strip() or "(none)", stderr.strip() or "(none)", _SEP,
     )
+
+    timings["tests"] = round((time.perf_counter() - t_tests) * 1000, 1)
 
     is_failed = (test_results.status != "passed") if test_results else (exit_code != 0)
     failure_count = _record_failure(user_id) if is_failed else 0
@@ -288,54 +321,110 @@ async def run(
 
     if mode == "multi":
         # --------------------------------------------------------------
-        # Step 2 — Critic and Defender run concurrently on the evidence
+        # Step 2a — Critic (sequential; its output feeds Defender + Misconception)
+        # Step 2b — Defender + Misconception classifier (concurrent)
+        # Step 3  — Judge synthesises all three
         # --------------------------------------------------------------
+        _CRITIC_SYSTEM = (
+            "You are a senior engineer identifying the ROOT CAUSE of test failures. "
+            "(1) Only report errors evidenced by a failing test or an unambiguous logical flaw. Never invent errors. "
+            "(2) Cite the specific failing test input and expected vs actual output. "
+            "(3) State the root cause, not the symptom (e.g. 'the stack is never popped on a closing bracket', not 'test 3 returned False'). "
+            "(4) For syntax/runtime errors, quote the error message; do not speculate about algorithmic intent. "
+            "(5) If all tests pass, evaluate complexity only. "
+            "(6) Ignore style, naming, and formatting. "
+            "(7) Never write corrected code or suggest a fix."
+        )
+        _DEFENDER_SYSTEM = (
+            "You are a mentor identifying genuine strengths in a student's code. "
+            "(1) Only praise what the test evidence confirms works. "
+            "(2) If some tests pass, name the exact cases that succeed and why the code handles them correctly. "
+            "(3) If zero tests pass due to a syntax/runtime error, limit praise to structural choices visible in the source (correct data structure, function signature) — never praise logic that never ran. "
+            "(4) Never argue against the test results. "
+            "(5) If the approach is sound but one edge case is missed, say so explicitly. "
+            "(6) Do not repeat or echo the Critic's identified flaw. "
+            "(7) Never write corrected code."
+        )
+
+        if test_results and test_results.status == "passed":
+            critic_task = "All tests passed. Evaluate whether the time and space complexity is optimal for this problem. Name any inefficiency precisely."
+        elif test_results and test_results.reason in ("syntax_error", "runtime_error", "timeout"):
+            critic_task = f"The code failed with a {test_results.reason.replace('_', ' ')} before any test logic ran. Identify the root cause of the execution failure from the error output."
+        else:
+            critic_task = "Identify the root cause of the test failures shown in the evidence. Name the specific algorithmic flaw, not just the symptom."
+
+        if test_results and test_results.status == "passed":
+            defender_task = "All tests passed. Identify one genuine strength in the algorithm design or implementation."
+        elif test_results and test_results.reason in ("syntax_error", "runtime_error", "timeout"):
+            defender_task = "The code did not run. Identify any correct structural or design choices visible in the code (data structure selection, function signature, overall approach) without praising logic that never executed."
+        else:
+            defender_task = f"{passed_info} Identify what the student got right — which cases pass and why the code handles those correctly."
+
         critic_prompt = (
-            f"You are a ruthless Staff Engineer interviewing a candidate for '{problem_title}'.\n"
-            f"Candidate code:\n{code}\n\n"
-            f"DETERMINISTIC TEST EVIDENCE:\n{evidence_str}\n\n"
-            f"Instructions:\n"
-            f"The test runner has ALREADY tested the code. Do not re-evaluate whether tests passed.\n"
-            f"In exactly 1 or 2 short sentences, name the precise algorithmic flaw, logic bug, "
-            f"or complexity problem shown by the evidence. Be harsh but technically accurate. Do not offer code."
+            f"Problem: {problem_title}\n"
+            f"Test evidence:\n{evidence_str}\n\n"
+            f"Code:\n{code}\n\n"
+            f"Task: {critic_task}"
         )
         defender_prompt = (
-            f"You are an empathetic coach reviewing a student's attempt at '{problem_title}'.\n"
-            f"{passed_info}\n"
-            f"DETERMINISTIC TEST EVIDENCE:\n{evidence_str}\n\n"
-            f"Student code:\n{code}\n\n"
-            f"In exactly 1 or 2 short sentences, point out what the student got right "
-            f"(approach, data-structure choice, handled cases, naming). Be specific and honest. Do not offer code."
+            f"Problem: {problem_title}\n"
+            f"Test evidence:\n{evidence_str}\n\n"
+            f"Code:\n{code}\n\n"
+            f"Task: {defender_task}"
         )
-        logger.info("[AGENT: CRITIC || DEFENDER] running in parallel via %s", llm_provider.get_llm().describe())
-        critic_review, defender_review = await asyncio.gather(
-            _safe_generate(critic_prompt, _FAST_OPTS, critic_fallback, usage),
-            _safe_generate(defender_prompt, _FAST_OPTS, defender_fallback, usage),
-        )
-        logger.info("\n[CRITIC]\n%s\n[DEFENDER]\n%s\n%s", critic_review, defender_review, _SEP)
 
-        # --------------------------------------------------------------
-        # Step 3 — Misconception classification (closed taxonomy)
-        # --------------------------------------------------------------
+        # Step 2a — Critic runs first (its output feeds both Defender and Misconception)
+        logger.info("[AGENT: CRITIC] running via %s", llm_provider.get_llm().describe())
+        critic_review = await _safe_generate(critic_prompt, _FAST_OPTS, critic_fallback, usage, system=_CRITIC_SYSTEM,
+                                             agent="critic", timings=timings)
+        logger.info("\n[CRITIC]\n%s\n%s", critic_review, _SEP)
+
+        # Step 2b — Defender + Misconception classifier run concurrently
+        _MISCONCEPTION_SYSTEM = (
+            "You are a DSA misconception classifier. Classify the root cause into exactly ONE taxonomy category. "
+            "Category definitions: "
+            "loop_boundary_error = wrong loop start/end/termination; "
+            "indexing_error = wrong index or empty-container access; "
+            "conditional_logic_error = wrong comparison operator, boolean condition, or missing guard; "
+            "algorithmic_logic_error = wrong operation sequence, data structure, or operand order; "
+            "complexity_analysis_error = all tests pass but provably suboptimal time/space; "
+            "initialization_error = wrong starting value, missing base case, or missing state reset; "
+            "other_unspecified = none of the above (confidence <= 0.3). "
+            "Base the category on the test evidence and the critic review; use the numbered code only to name "
+            "the faulty line. Output ONLY valid JSON, no extra keys."
+        )
         misconception_prompt = (
             f"Problem: {problem_title}\n"
-            f"Student code:\n{code}\n\n"
+            f"Critic review: \"{critic_review}\"\n"
             f"Test evidence:\n{evidence_str}\n\n"
-            f"Code review: \"{critic_review}\"\n\n"
-            f"Choose exactly ONE misconception category from this allowed list:\n"
-            f"{misconception_options}\n"
-            f"Respond with ONLY valid JSON (no markdown) in this exact shape: "
-            f'{{"id": "<one allowed id>", "confidence": <0.0-1.0>, "line": <1-based line number of the faulty code>}}. '
-            f"Do not invent a new id. No other text."
+            f"Code (numbered):\n{_numbered(code)}\n\n"
+            f"Apply in order — use the first that fits:\n"
+            f"1. Loop range/start/end wrong → loop_boundary_error\n"
+            f"2. Wrong index or empty-container access → indexing_error\n"
+            f"3. Wrong if-condition, operator, or missing guard → conditional_logic_error\n"
+            f"4. Wrong operation sequence, data structure, or operand order → algorithmic_logic_error\n"
+            f"5. All tests pass but provably suboptimal → complexity_analysis_error\n"
+            f"6. Wrong starting value, base case, or state reset → initialization_error\n"
+            f"7. None fit or insufficient evidence → other_unspecified (confidence <= 0.3)\n\n"
+            f'Respond ONLY: {{"id": "<id>", "confidence": <0.0-1.0>, "line": <number of the faulty line>}}'
         )
-        raw_misc = await _safe_generate(
-            misconception_prompt,
-            {"max_tokens": 100, "temperature": 0.0},
-            f'{{"id": "{FALLBACK_ID}", "confidence": 0.5}}',
-            usage,
+        logger.info("[AGENT: DEFENDER || MISCONCEPTION] running in parallel")
+        defender_review, raw_misc = await asyncio.gather(
+            _safe_generate(defender_prompt, _FAST_OPTS, defender_fallback, usage, system=_DEFENDER_SYSTEM,
+                           agent="defender", timings=timings),
+            _safe_generate(
+                misconception_prompt,
+                {"max_tokens": 100, "temperature": 0.0},
+                f'{{"id": "{FALLBACK_ID}", "confidence": 0.5}}',
+                usage,
+                system=_MISCONCEPTION_SYSTEM,
+                agent="classifier",
+                timings=timings,
+            ),
         )
+        logger.info("\n[DEFENDER]\n%s\n%s", defender_review, _SEP)
         logger.info("[MISCONCEPTION RAW] %r", raw_misc)
-        misconception_id, model_confidence, model_line = _parse_misconception(raw_misc, allowed_ids)
+        misconception_id, model_confidence, model_line = _parse_classifier_reply(raw_misc, allowed_ids)
         misconception_confidence, evidence_line, confidence_band = weighted_confidence(
             model_confidence, model_line, code, test_results
         )
@@ -348,48 +437,69 @@ async def run(
         # --------------------------------------------------------------
         # Step 4 — Judge (Socratic synthesis with learner history)
         # --------------------------------------------------------------
-        escalation_instruction = (
-            "The misconception has recurred at least twice, so escalate specificity: "
-            "name the repeated pattern and ask a targeted Socratic question."
-            if recurrence_count >= 2
-            else "Use a general Socratic question that helps the student resolve the flaw."
+        _JUDGE_SYSTEM = (
+            "You are the lead interviewer producing a 2-sentence Socratic hint from a code review debate. "
+            "(1) Discard any Critic or Defender claim not supported by the test evidence; resolve disagreements in favour of the evidence. "
+            "(2) NEVER reveal the solution, write code, or state the correct fix — not even implicitly. "
+            "(3) NEVER repeat a question from a previous hint. "
+            "(4) Respond with EXACTLY 2 sentences: "
+            "    S1: one evidence-supported strength (or honest acknowledgement if none exists). "
+            "    S2: one Socratic question targeting the Critic's root-cause flaw, answerable by inspecting the code. "
+            "(5) When all tests pass, S2 must ask about complexity, not correctness."
         )
+
+        if recurrence_count == 0:
+            escalation_instruction = "Ask a broad conceptual question about the algorithm's approach."
+        elif recurrence_count == 1:
+            escalation_instruction = "Point to the specific operation or condition in the code that causes the failure and ask why it behaves that way."
+        else:
+            escalation_instruction = (
+                f"This is the {recurrence_count + 1}th time the student has made a '{misconception_id}' error. "
+                f"Name this pattern explicitly and ask what invariant their current approach violates."
+            )
+
         judge_prompt = (
-            f"You are the Lead Interviewer.\n"
-            f"Problem: {problem_title}\n"
-            f"{passed_info}\n"
-            f"The Critic said: \"{critic_review}\".\n"
-            f"The Defender said: \"{defender_review}\".\n"
-            f"Detected misconception: {misconception_id} (confidence {misconception_confidence:.2f}).\n"
-            f"Prior occurrences of this misconception: {recurrence_count}.\n"
-            f"{escalation_instruction}\n\n"
-            f"Synthesize this debate. Write a friendly, 2-sentence response to the student.\n"
-            f"Acknowledge the good (from the Defender), but push them to resolve the flaw using a "
-            f"Socratic question. NEVER write code for them."
+            f"Problem: {problem_title}. {passed_info}\n"
+            f"Test evidence:\n{evidence_str}\n\n"
+            f"Critic: \"{critic_review}\"\n"
+            f"Defender: \"{defender_review}\"\n"
+            f"Misconception: {misconception_id} (confidence {misconception_confidence:.2f}, prior occurrences: {recurrence_count}).\n\n"
+            f"{escalation_instruction}"
         )
-        final_response = await _safe_generate(judge_prompt, _FAST_OPTS, judge_fallback, usage)
+        final_response = await _safe_generate(judge_prompt, _FAST_OPTS, judge_fallback, usage, system=_JUDGE_SYSTEM,
+                                              agent="judge", timings=timings)
         logger.info("\n[JUDGE]\n%s\n%s", final_response, _SEP)
     else:
         # --------------------------------------------------------------
         # Single-prompt baseline: one call does assessment + label + hint
         # --------------------------------------------------------------
+        _SINGLE_SYSTEM = (
+            "You are a DSA tutor and misconception classifier. "
+            "Analyse the student's code against the test evidence and return a JSON object. "
+            "Rules: "
+            "(1) Choose the misconception id that best matches the ROOT CAUSE, not the symptom. "
+            "(2) The feedback must be exactly 2 sentences: one acknowledging a genuine strength, one Socratic question targeting the flaw. "
+            "(3) Never write code or reveal the solution in the feedback. "
+            "(4) Output ONLY valid JSON — no markdown, no extra text."
+        )
         single_prompt = (
-            f"You are a DSA tutor evaluating a student's attempt at '{problem_title}'.\n"
-            f"Student code:\n{code}\n\n"
-            f"DETERMINISTIC TEST EVIDENCE:\n{evidence_str}\n\n"
-            f"Allowed misconception categories:\n{misconception_options}\n\n"
-            f"Respond with ONLY valid JSON (no markdown) in this exact shape: "
-            f'{{"id": "<one allowed id>", "confidence": <0.0-1.0>, '
-            f'"line": <1-based line number of the faulty code>, '
-            f'"feedback": "<2-sentence Socratic hint, no code>"}}'
+            f"Problem: {problem_title}\n"
+            f"Code:\n{code}\n\n"
+            f"Test evidence:\n{evidence_str}\n\n"
+            f"Misconception taxonomy (pick exactly one id):\n{misconception_options}\n\n"
+            f'Respond ONLY: {{"id": "<taxonomy_id>", "confidence": <0.0-1.0>, "line": <1-based line number of the faulty code>, '
+            f'"feedback": "<sentence 1: genuine strength>. <sentence 2: Socratic question targeting the flaw>"}}'
         )
         raw = await _safe_generate(
             single_prompt,
             {"max_tokens": 300, "temperature": 0.0},
             _json.dumps({"id": FALLBACK_ID, "confidence": 0.5, "feedback": judge_fallback}),
             usage,
+            system=_SINGLE_SYSTEM,
+            agent="single",
+            timings=timings,
         )
-        misconception_id, model_confidence, model_line = _parse_misconception(raw, allowed_ids)
+        misconception_id, model_confidence, model_line = _parse_classifier_reply(raw, allowed_ids)
         misconception_confidence, evidence_line, confidence_band = weighted_confidence(
             model_confidence, model_line, code, test_results
         )
@@ -444,13 +554,14 @@ async def run(
         misconception_evidence_line=evidence_line,
         recurrence_count=recurrence_count,
         same_misconception_streak=same_misconception_streak,
-        misconception_model_confidence=model_confidence,
-        confidence_band=confidence_band,
         test_results=test_results,
         eval_mode=mode,
         llm_backend=llm_provider.get_llm().describe(),
         llm_latency_ms=round(sum(u["latency_ms"] for u in usage), 1),
         rate_limit_wait_ms=round(sum(u.get("rate_limit_wait_ms", 0.0) for u in usage), 1),
+        agent_timings_ms=timings,
+        misconception_model_confidence=model_confidence,
+        confidence_band=confidence_band,
         total_latency_ms=round(total_ms, 1),
         llm_calls=len(usage),
         prompt_tokens=sum(u["prompt_tokens"] for u in usage),
