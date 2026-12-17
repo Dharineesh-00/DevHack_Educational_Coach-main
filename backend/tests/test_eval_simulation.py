@@ -140,3 +140,38 @@ def test_weighted_confidence_matches_paper_formula():
     assert (c, line, band) == (0.7, 1, "moderate")
     c, _, band = orchestrator.weighted_confidence(0.5, None, code, None)
     assert (c, band) == (0.2, "low")
+
+
+class QuotaLLM(OracleLLM):
+    """Answers ``budget`` calls, then fails like a provider out of daily quota."""
+
+    def __init__(self, label: str, budget: int) -> None:
+        super().__init__(label)
+        self.budget = budget
+
+    async def generate(self, prompt, *, system="", options=None, usage_sink=None):
+        if self.budget <= 0:
+            raise llm_provider.LLMUnavailableError("429 daily quota")
+        self.budget -= 1
+        return await super().generate(prompt, system=system, options=options, usage_sink=usage_sink)
+
+
+def test_checkpointed_run_stops_on_quota_and_resumes():
+    from eval.run_benchmark import QuotaStop, run_mode
+
+    subs = SUBS[:3]
+    saved: list[dict] = []
+    llm_provider.set_llm(QuotaLLM("indexing_error", budget=6))  # 4 calls per multi row: 1 full row + part of the next
+    try:
+        try:
+            asyncio.run(run_mode("multi", subs, 0, [], lambda m, r: saved.append(r)))
+            raise AssertionError("expected QuotaStop")
+        except QuotaStop:
+            pass
+        assert [r["id"] for r in saved] == [subs[0]["id"]]  # the cut-off row is not kept
+        llm_provider.set_llm(QuotaLLM("indexing_error", budget=100))
+        out = asyncio.run(run_mode("multi", subs, 0, list(saved), lambda m, r: saved.append(r)))
+    finally:
+        llm_provider.set_llm(None)
+    assert [r["id"] for r in out["rows"]] == [s["id"] for s in subs]
+    assert all(r["llm_calls"] == 4 for r in out["rows"])

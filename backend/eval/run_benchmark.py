@@ -115,9 +115,20 @@ def run_settings() -> dict:
     }
 
 
-async def run_mode(mode: str, subs: list[dict], delay: float) -> dict:
-    rows = []
+EXPECTED_CALLS = {"single": 1, "multi": 4}  # multi: Critic, Defender, classifier, Judge
+
+
+class QuotaStop(Exception):
+    """A provider call failed (usually the daily quota); the checkpoint holds the finished rows."""
+
+
+async def run_mode(mode: str, subs: list[dict], delay: float,
+                   done: list[dict] | None = None, on_row=None) -> dict:
+    rows = list(done or [])
+    finished = {x["id"] for x in rows}
     for s in subs:
+        if s["id"] in finished:
+            continue
         repo = MockMetricsRepository()  # fresh history: no cross-submission leakage
         t0 = time.perf_counter()
         r = await orchestrator.run(
@@ -153,8 +164,17 @@ async def run_mode(mode: str, subs: list[dict], delay: float) -> dict:
         })
         print(f"  [{mode}] {s['id']} gold={s['label']:<26} pred={r.misconception_id:<26} "
               f"{wall:7.0f} ms  {rows[-1]['total_tokens']:5d} tok")
+        if on_row is not None:
+            if r.llm_calls < EXPECTED_CALLS.get(mode, 1):
+                rows.pop()  # incomplete: a model call failed, so the label is a fallback, not the model's
+                raise QuotaStop(f"{mode} {s['id']}: {r.llm_calls}/{EXPECTED_CALLS.get(mode, 1)} model calls succeeded")
+            on_row(mode, rows[-1])
         if delay:
             await asyncio.sleep(delay)
+    return {"metrics": summarise(rows), "rows": rows}
+
+
+def summarise(rows: list[dict]) -> dict:
     metrics = classification_metrics([x["gold"] for x in rows], [x["pred"] for x in rows])
     lat = [x["latency_ms"] for x in rows]
     tok = [x["total_tokens"] for x in rows]
@@ -168,7 +188,7 @@ async def run_mode(mode: str, subs: list[dict], delay: float) -> dict:
         "llm_errors": sum(1 for x in rows if x["llm_calls"] == 0),
         "agent_timings_ms": agent_timing_summary(rows),
     })
-    return {"metrics": metrics, "rows": rows}
+    return metrics
 
 
 def agent_timing_summary(rows: list[dict]) -> dict:
@@ -257,6 +277,10 @@ async def main() -> None:
     ap.add_argument("--delay", type=float, default=0.0, help="seconds between submissions (rate limits)")
     ap.add_argument("--submissions", default=str(HERE / "submissions.json"))
     ap.add_argument("--ids", default="", help="comma-separated submission ids to run (default: all)")
+    ap.add_argument("--checkpoint", default="",
+                    help="resumable run: save each finished row here, skip rows already in it, and stop "
+                         "(exit code 3) when a model call fails, e.g. on a free-tier daily quota. Re-run the "
+                         "same command later to continue; the report is written once every row is done.")
     args = ap.parse_args()
 
     subs = json.loads(Path(args.submissions).read_text())
@@ -268,7 +292,31 @@ async def main() -> None:
     print(f"LLM backend: {backend}  submissions: {len(subs)}  modes: {modes}")
 
     results = {}
-    for mode in modes:
+    if args.checkpoint:
+        if args.repeats != 1:
+            raise SystemExit("--checkpoint supports --repeats 1 only")
+        ck_path = Path(args.checkpoint)
+        ck = json.loads(ck_path.read_text()) if ck_path.exists() else {"llm_backend": backend, "rows": {}}
+        if ck["llm_backend"] != backend:
+            raise SystemExit(f"checkpoint is for {ck['llm_backend']}, current backend is {backend}")
+
+        def save_row(mode: str, row: dict) -> None:
+            ck["rows"].setdefault(mode, []).append(row)
+            ck_path.write_text(json.dumps(ck, indent=2))
+
+        try:
+            for mode in modes:
+                results[mode] = await run_mode(mode, subs, args.delay, ck["rows"].get(mode, []), save_row)
+        except QuotaStop as exc:
+            done = {m: len(ck["rows"].get(m, [])) for m in modes}
+            print(f"\nStopped: {exc}. Saved progress {done} of {len(subs)} per mode in {ck_path}. "
+                  "Run the same command again later to continue.")
+            sys.exit(3)
+        order = {s["id"]: i for i, s in enumerate(subs)}
+        for mode in modes:
+            rows = sorted(results[mode]["rows"], key=lambda x: order[x["id"]])
+            results[mode] = {"metrics": summarise(rows), "rows": rows}
+    for mode in ([] if args.checkpoint else modes):
         runs = [await run_mode(mode, subs, args.delay) for _ in range(args.repeats)]
         if len(runs) == 1:
             results[mode] = runs[0]

@@ -220,6 +220,63 @@ def check_all(results_path: Path | None) -> list[Claim]:
         "The repo has no second annotator's labels, so the agreement itself cannot be recomputed. "
         "Note: Po = 0.80 on 50 items means the annotators disagreed on 10 submissions.")
 
+    # ---- Further statements in Sections III, VI-A to VI-F ----------------
+    app_src = (ROOT / "frontend-new" / "src" / "App.jsx").read_text()
+    levels = sorted(set(re.findall(r"difficulty:\s*'(\w+)'", app_src)))
+    add("Table II", "Problems span easy, medium and hard levels",
+        "PASS" if {"Easy", "Medium", "Hard"} <= set(levels) else "FAIL",
+        f"difficulty levels in frontend-new/src/App.jsx: {levels}")
+    n_front = len(re.findall(r"starterCode:", app_src))
+    n_desc = len(re.findall(r"\n    description:", app_src))
+    add("III-E", "Each question has a problem description and starter code edited in the Monaco Editor",
+        "PASS" if n_front and n_front == n_desc and "MonacoEditor" in app_src else "FAIL",
+        f"{n_desc} problems with description, {n_front} with starterCode, Monaco editor component used")
+    regions = {"left sidebar of problems": "function ProblemSidebar", "problem description and code editor": "function CodeEditorPanel",
+               "top-right Socratic chat": "onSendChat", "bottom-right agent terminal": "function AgentTerminal"}
+    miss = [k for k, v in regions.items() if v not in app_src]
+    add("III-A", "UI has four regions: problem sidebar, description + editor, Socratic chat, agent terminal with Critic/Defender/Judge",
+        "FAIL" if miss else "PASS", f"missing: {miss}" if miss else "ProblemSidebar, CodeEditorPanel, IntelligencePanel (chat), AgentTerminal (CRITIC/DEFENDER/JUDGE cards)")
+
+    agent_files = sorted(f.stem for f in (BACKEND / "agents").glob("*.py") if f.stem != "__init__")
+    used = [a for a in agent_files if re.search(rf"\bagents\.{a}\b|from agents", (BACKEND / "orchestrator.py").read_text() + (BACKEND / "main.py").read_text())]
+    add("III-B", "agents/ package holds code-review, tutoring and complexity agents; db/ stores misconception events",
+        "PASS" if used else "WARN",
+        f"agents/ has {agent_files}, but the live pipeline does not import them (Critic/Defender/Judge prompts live in "
+        f"orchestrator.py). db/ has base_repo, sql_repo, mock_repo." if not used else f"agents used: {used}")
+
+    pos = [orch_src.find(k) for k in ('timings["tests"]', "critic_review = await", "repo.record_misconception", "judge_prompt = (")]
+    ok = all(x >= 0 for x in pos) and pos == sorted(pos)
+    add("VI-A, Fig. 1", "Fixed order: Submission Evaluation -> Misconception Detection -> Trajectory Modeling -> Judge / Adaptive Feedback",
+        "PASS" if ok else "FAIL", "orchestrator.run: tests, Critic, (Defender || classifier), record_misconception "
+        "(recurrence count), then Judge" if ok else f"source positions {pos}")
+
+    m = re.search(r"judge_prompt = \((.*?)\n        \)", orch_src, re.DOTALL)
+    jp = m.group(1) if m else ""
+    needs = {"Critic review": "critic_review", "Defender review": "defender_review",
+             "category": "misconception_id", "recurrence count": "recurrence_count"}
+    miss = [k for k, v in needs.items() if v not in jp]
+    add("III-C", "Judge receives the Critic and Defender outputs, the detected category and the recurrence count",
+        "FAIL" if miss else "PASS", f"Judge prompt lacks {miss}" if miss else "all four are in the Judge prompt")
+
+    last = rs[-1]
+    ok = last.misconception_confidence is not None and last.misconception_evidence_line
+    add("VI-C", "Each tag carries a confidence score and the supporting source line",
+        "PASS" if ok else "FAIL", f"Fig. 2 run: confidence {last.misconception_confidence}, band "
+        f"{last.confidence_band}, line {last.misconception_evidence_line}")
+    ok = "all tests pass but provably suboptimal" in orch_src and "None fit or insufficient evidence → other_unspecified" in orch_src
+    add("VI-C", "complexity_analysis_error when output is correct but too slow; other_unspecified when no category has evidence",
+        "PASS" if ok else "FAIL", "both rules are in the classifier prompt (orchestrator.py)")
+    add("VI-B", "Submission Evaluation reports time and space complexity", "WARN",
+        "only as free text: the Critic is asked about time/space complexity when all tests pass; no complexity "
+        "field is computed or returned by /submit")
+
+    tr = last.test_results
+    ok = tr is not None and (tr.passed, tr.total) == (5, 6)
+    fails = [t for t in (tr.results if tr else []) if not t.get("passed", True)] if tr and hasattr(tr, "results") else []
+    add("VI-F, Fig. 2(a)", "Fig. 2 submission passes five of six tests and raises IndexError on \"]\"",
+        "PASS" if ok else "FAIL", f"valid-parentheses indexing_error submission: {tr.passed}/{tr.total} passed"
+        + (f"; failing: {str(fails)[:120]}" if fails else "") if tr else "no test results")
+
     # ---- Reported numbers -------------------------------------------------
     t6 = PAPER_CLAIMS["table_vi"]
     tp = {"loop_boundary_error": 7, "indexing_error": 8, "conditional_logic_error": 7, "algorithmic_logic_error": 7,
@@ -230,6 +287,17 @@ def check_all(results_path: Path | None) -> list[Claim]:
         f"{sum(v[2] for v in t6.values()) / 7:.2%}), which cannot also be the 80% / 77% multi-agent result. "
         "State which configuration and model Table VI is for, or make the two rows agree.")
 
+    t6_macro = [sum(v[i] for v in t6.values()) / 7 for i in range(3)]
+    f1_ok = all(abs(2 * p_ * r_ / (p_ + r_) - f) < 0.001 for p_, r_, f in t6.values())
+    ok = f1_ok and [round(x, 4) for x in t6_macro] == [0.9127, 0.8988, 0.9]
+    add("Table VI", "Class-wise F1 = 2PR/(P+R) and the macro row 91.27% / 89.88% / 90.00% is the mean of the classes",
+        "PASS" if ok else "FAIL", f"macro P/R/F1 recomputed: {t6_macro[0]:.2%} / {t6_macro[1]:.2%} / {t6_macro[2]:.2%}")
+
+    if results_path is None:
+        add("Table VI", "Class-wise precision / recall / F1 match a live run", "PENDING",
+            "no full live benchmark result saved yet")
+        add("VI-G", "Run time of each agent (Critic, Defender, classifier, Judge)", "PENDING",
+            "recorded per submission by eval/run_benchmark.py once a live run is saved")
     if results_path is None:
         add("Table V", "Single-prompt 70% acc / 66% F1, multi-agent 80% / 77%, 3,200 ms / 8,000 ms, 780 / 2,040 tokens",
             "PENDING", "no full live benchmark result saved yet; run eval/run_benchmark.py with a live model")
@@ -249,6 +317,15 @@ def check_all(results_path: Path | None) -> list[Claim]:
             "PASS" if direction else "FAIL", f"{results_path.name} ({rep['llm_backend']}): " + "; ".join(rows))
         add("Table V", "Measured accuracy / F1 within 5 points of the paper's values",
             "PASS" if within else "FAIL", "see the row above; model: " + rep["llm_backend"])
+        pc = mm["per_category"]
+        diffs = [f"{k}: F1 {pc[k]['f1']:.0%} (paper {v[2]:.0%})" for k, v in t6.items() if k in pc]
+        close = all(abs(pc[k]["f1"] - v[2]) <= 0.10 for k, v in t6.items() if k in pc)
+        add("Table VI", "Class-wise F1 of the multi-agent run within 10 points of Table VI",
+            "PASS" if close else "FAIL", "; ".join(diffs))
+        tim = mm.get("agent_timings_ms", {})
+        add("VI-G", "Run time of each agent (Critic, Defender, classifier, Judge)", "PASS" if tim else "FAIL",
+            "; ".join(f"{k} mean {v['mean']:,.0f} ms (median {v['median']:,.0f})" for k, v in tim.items())
+            or "no agent timings in the result")
     return out
 
 
