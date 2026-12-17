@@ -107,6 +107,7 @@ class OrchestrationResult:
     eval_mode: str = "multi"
     llm_backend: str = ""
     llm_latency_ms: float = 0.0
+    rate_limit_wait_ms: float = 0.0
     total_latency_ms: float = 0.0
     llm_calls: int = 0
     prompt_tokens: int = 0
@@ -449,6 +450,7 @@ async def run(
         eval_mode=mode,
         llm_backend=llm_provider.get_llm().describe(),
         llm_latency_ms=round(sum(u["latency_ms"] for u in usage), 1),
+        rate_limit_wait_ms=round(sum(u.get("rate_limit_wait_ms", 0.0) for u in usage), 1),
         total_latency_ms=round(total_ms, 1),
         llm_calls=len(usage),
         prompt_tokens=sum(u["prompt_tokens"] for u in usage),

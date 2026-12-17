@@ -139,6 +139,7 @@ class LLMClient:
         max_tokens = int(opts.pop("max_tokens", opts.pop("num_predict", 350)))
         temperature = float(opts.pop("temperature", 0.7))
         start = time.perf_counter()
+        waited_s = 0.0  # time spent sleeping on 429s; excluded from the reported latency
 
         if self.provider == "offline":
             raise LLMUnavailableError("LLM_PROVIDER=offline")
@@ -167,6 +168,9 @@ class LLMClient:
                 "max_tokens": max_tokens,
                 "temperature": temperature,
             }
+            if "gpt-oss" in self.model:
+                # Reasoning tokens count against max_tokens; keep them short.
+                payload["reasoning_effort"] = "low"
             try:
                 for attempt in range(4):
                     resp = await self._client().post(
@@ -180,6 +184,7 @@ class LLMClient:
                     except ValueError:
                         wait = 2.0 * (attempt + 1)
                     logger.info("[LLM] 429 from %s, retrying in %.1fs", self.provider, wait)
+                    waited_s += min(wait, 20.0)
                     await asyncio.sleep(min(wait, 20.0))
                 resp.raise_for_status()
                 data = resp.json()
@@ -194,7 +199,7 @@ class LLMClient:
             prompt_tokens = int(usage.get("prompt_tokens") or 0)
             completion_tokens = int(usage.get("completion_tokens") or 0)
 
-        latency_ms = (time.perf_counter() - start) * 1000
+        latency_ms = (time.perf_counter() - start - waited_s) * 1000
         USAGE.calls += 1
         USAGE.prompt_tokens += prompt_tokens
         USAGE.completion_tokens += completion_tokens
@@ -203,6 +208,7 @@ class LLMClient:
             "latency_ms": round(latency_ms, 1),
             "prompt_tokens": prompt_tokens,
             "completion_tokens": completion_tokens,
+            "rate_limit_wait_ms": round(waited_s * 1000, 1),
         }
         USAGE.per_call.append(record)
         if usage_sink is not None:

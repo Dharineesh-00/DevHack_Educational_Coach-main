@@ -127,7 +127,8 @@ async def run_mode(mode: str, subs: list[dict], delay: float) -> dict:
             repo=repo,
             eval_mode=mode,
         )
-        wall = (time.perf_counter() - t0) * 1000
+        # Exclude time spent sleeping on provider 429s (free-tier throttling).
+        wall = (time.perf_counter() - t0) * 1000 - r.rate_limit_wait_ms
         rows.append({
             "id": s["id"],
             "problem_id": s["problem_id"],
@@ -141,6 +142,7 @@ async def run_mode(mode: str, subs: list[dict], delay: float) -> dict:
             "tests": f"{r.test_results.passed}/{r.test_results.total}" if r.test_results else "",
             "latency_ms": round(wall, 1),
             "llm_latency_ms_sum": r.llm_latency_ms,
+            "rate_limit_wait_ms": r.rate_limit_wait_ms,
             "llm_calls": r.llm_calls,
             "prompt_tokens": r.prompt_tokens,
             "completion_tokens": r.completion_tokens,
@@ -229,9 +231,13 @@ async def main() -> None:
     ap.add_argument("--repeats", type=int, default=1, help="run the set N times per mode")
     ap.add_argument("--delay", type=float, default=0.0, help="seconds between submissions (rate limits)")
     ap.add_argument("--submissions", default=str(HERE / "submissions.json"))
+    ap.add_argument("--ids", default="", help="comma-separated submission ids to run (default: all)")
     args = ap.parse_args()
 
     subs = json.loads(Path(args.submissions).read_text())
+    if args.ids:
+        wanted = {i.strip() for i in args.ids.split(",") if i.strip()}
+        subs = [s for s in subs if s["id"] in wanted]
     modes = [m.strip() for m in args.modes.split(",") if m.strip()]
     backend = llm_provider.get_llm().describe()
     print(f"LLM backend: {backend}  submissions: {len(subs)}  modes: {modes}")
