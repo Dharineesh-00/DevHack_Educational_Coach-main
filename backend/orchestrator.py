@@ -103,6 +103,13 @@ class OrchestrationResult:
     eval_mode: str = "multi"
     llm_backend: str = ""
     llm_latency_ms: float = 0.0
+    rate_limit_wait_ms: float = 0.0
+    # Wall time per stage in ms: tests, critic, defender, classifier, judge (multi)
+    # or tests, single (single-prompt). Rate-limit waits are excluded.
+    agent_timings_ms: dict | None = None
+    # Confidence breakdown (C = 0.4M + 0.3S + 0.3E)
+    misconception_model_confidence: float = 0.0
+    confidence_band: str = ""
     total_latency_ms: float = 0.0
     llm_calls: int = 0
     prompt_tokens: int = 0
@@ -120,35 +127,99 @@ async def _safe_generate(
     fallback: str = "",
     usage_sink: list | None = None,
     system: str = "",
+    agent: str = "",
+    timings: dict | None = None,
 ) -> str:
-    """Generate an LLM response; return ``fallback`` if the provider is unavailable."""
+    """Generate an LLM response; return ``fallback`` if the provider is unavailable.
+
+    When ``agent`` and ``timings`` are given, the agent's wall time in ms (minus any
+    provider rate-limit waits) is stored in ``timings[agent]`` and each usage record
+    is tagged with the agent name.
+    """
+    calls: list[dict] = []
+    t0 = time.perf_counter()
     try:
         reply = await llm_provider.get_llm().generate(
-            prompt, system=system, options=options or _FAST_OPTS, usage_sink=usage_sink
+            prompt, system=system, options=options or _FAST_OPTS, usage_sink=calls
         )
         clean = (reply or "").strip()
-        return clean if clean else fallback
+        result = clean if clean else fallback
     except Exception as exc:  # provider down, bad key, rate limit, offline mode ...
         logger.warning("[orchestrator] LLM generation failed, using fallback: %s", exc)
-        return fallback
+        result = fallback
+    elapsed = (time.perf_counter() - t0) * 1000 - sum(c.get("rate_limit_wait_ms", 0.0) for c in calls)
+    for c in calls:
+        c["agent"] = agent
+    if usage_sink is not None:
+        usage_sink.extend(calls)
+    if timings is not None and agent:
+        timings[agent] = round(elapsed, 1)
+    return result
 
 
 def _parse_misconception(raw: str, allowed_ids: set[str]) -> tuple[str, float]:
-    """Extract {"id": ..., "confidence": ...} from a model reply, tolerating extra text."""
+    """Extract (id, confidence) from a model reply, tolerating extra text."""
+    mid, conf, _line = _parse_classifier_reply(raw, allowed_ids)
+    return mid, conf
+
+
+def _parse_classifier_reply(raw: str, allowed_ids: set[str]) -> tuple[str, float, int | None]:
+    """Extract {"id", "confidence", "line"} from a model reply, tolerating extra text."""
     match = re.search(r"\{.*?\}", raw or "", re.DOTALL)
     if match:
         try:
             data = _json.loads(match.group(0))
             mid = str(data.get("id") or data.get("misconception_id") or "").strip()
             if mid in allowed_ids:
-                return mid, max(0.0, min(1.0, float(data.get("confidence", 0.5))))
+                try:
+                    line = int(data.get("line"))
+                except (TypeError, ValueError):
+                    line = None
+                return mid, max(0.0, min(1.0, float(data.get("confidence", 0.5)))), line
         except (ValueError, TypeError):
             pass
     # Last resort: a bare taxonomy id somewhere in the text.
     for mid in allowed_ids:
         if mid != FALLBACK_ID and mid in (raw or ""):
-            return mid, 0.5
-    return FALLBACK_ID, 0.5
+            return mid, 0.5, None
+    return FALLBACK_ID, 0.5, None
+
+
+def _first_code_line(code: str) -> int:
+    return next(
+        (i + 1 for i, ln in enumerate(code.splitlines()) if ln.strip() and not ln.strip().startswith("#")),
+        1,
+    )
+
+
+def _numbered(code: str) -> str:
+    return "\n".join(f"{i:>3}| {ln}" for i, ln in enumerate(code.splitlines(), start=1))
+
+
+def weighted_confidence(
+    match_score: float, line: int | None, code: str, test_results: TestResults | None
+) -> tuple[float, int, str]:
+    """Paper Section IV-C: C = 0.4*M + 0.3*S + 0.3*E.
+
+    M  match between the faulty construct and the category (the model's own score, 0-1)
+    S  source-line evidence: 1.0 if the model named a real, non-blank line, else 0.0
+    E  execution evidence: 1.0 if a test failed or the code raised, 0.5 if every test
+       passed (complexity flaws are not visible in test output), 0.0 without tests
+
+    Returns (C, evidence_line, band) with band high (>=0.80), moderate (>=0.60) or low.
+    """
+    lines = code.splitlines()
+    valid_line = line is not None and 1 <= line <= len(lines) and bool(lines[line - 1].strip())
+    s = 1.0 if valid_line else 0.0
+    if test_results is None:
+        e = 0.0
+    elif test_results.status == "passed":
+        e = 0.5
+    else:
+        e = 1.0
+    c = round(0.4 * max(0.0, min(1.0, match_score)) + 0.3 * s + 0.3 * e, 2)
+    band = "high" if c >= 0.80 else "moderate" if c >= 0.60 else "low"
+    return c, (line if valid_line else _first_code_line(code)), band
 
 
 async def run(
@@ -165,6 +236,7 @@ async def run(
     mode = _eval_mode(eval_mode)
     t_start = time.perf_counter()
     usage: list[dict] = []
+    timings: dict[str, float] = {}
 
     # ------------------------------------------------------------------
     # Step 1 — Deterministic Test Execution via Piston
@@ -172,6 +244,7 @@ async def run(
     problem = get_problem(problem_id)
     test_results: TestResults | None = None
 
+    t_tests = time.perf_counter()
     if problem is not None:
         test_results = await run_deterministic_tests(
             piston_client=_piston,
@@ -200,6 +273,8 @@ async def run(
         _SEP, exit_code, exec_language, exec_version,
         stdout.strip() or "(none)", stderr.strip() or "(none)", _SEP,
     )
+
+    timings["tests"] = round((time.perf_counter() - t_tests) * 1000, 1)
 
     is_failed = (test_results.status != "passed") if test_results else (exit_code != 0)
     failure_count = _record_failure(user_id) if is_failed else 0
@@ -300,7 +375,8 @@ async def run(
 
         # Step 2a — Critic runs first (its output feeds both Defender and Misconception)
         logger.info("[AGENT: CRITIC] running via %s", llm_provider.get_llm().describe())
-        critic_review = await _safe_generate(critic_prompt, _FAST_OPTS, critic_fallback, usage, system=_CRITIC_SYSTEM)
+        critic_review = await _safe_generate(critic_prompt, _FAST_OPTS, critic_fallback, usage, system=_CRITIC_SYSTEM,
+                                             agent="critic", timings=timings)
         logger.info("\n[CRITIC]\n%s\n%s", critic_review, _SEP)
 
         # Step 2b — Defender + Misconception classifier run concurrently
@@ -314,12 +390,14 @@ async def run(
             "complexity_analysis_error = all tests pass but provably suboptimal time/space; "
             "initialization_error = wrong starting value, missing base case, or missing state reset; "
             "other_unspecified = none of the above (confidence <= 0.3). "
-            "Base classification on test evidence and critic review only. Output ONLY valid JSON, no extra keys."
+            "Base the category on the test evidence and the critic review; use the numbered code only to name "
+            "the faulty line. Output ONLY valid JSON, no extra keys."
         )
         misconception_prompt = (
             f"Problem: {problem_title}\n"
             f"Critic review: \"{critic_review}\"\n"
             f"Test evidence:\n{evidence_str}\n\n"
+            f"Code (numbered):\n{_numbered(code)}\n\n"
             f"Apply in order — use the first that fits:\n"
             f"1. Loop range/start/end wrong → loop_boundary_error\n"
             f"2. Wrong index or empty-container access → indexing_error\n"
@@ -328,22 +406,28 @@ async def run(
             f"5. All tests pass but provably suboptimal → complexity_analysis_error\n"
             f"6. Wrong starting value, base case, or state reset → initialization_error\n"
             f"7. None fit or insufficient evidence → other_unspecified (confidence <= 0.3)\n\n"
-            f'Respond ONLY: {{"id": "<id>", "confidence": <0.0-1.0>}}'
+            f'Respond ONLY: {{"id": "<id>", "confidence": <0.0-1.0>, "line": <number of the faulty line>}}'
         )
         logger.info("[AGENT: DEFENDER || MISCONCEPTION] running in parallel")
         defender_review, raw_misc = await asyncio.gather(
-            _safe_generate(defender_prompt, _FAST_OPTS, defender_fallback, usage, system=_DEFENDER_SYSTEM),
+            _safe_generate(defender_prompt, _FAST_OPTS, defender_fallback, usage, system=_DEFENDER_SYSTEM,
+                           agent="defender", timings=timings),
             _safe_generate(
                 misconception_prompt,
-                {"max_tokens": 80, "temperature": 0.0},
+                {"max_tokens": 100, "temperature": 0.0},
                 f'{{"id": "{FALLBACK_ID}", "confidence": 0.5}}',
                 usage,
                 system=_MISCONCEPTION_SYSTEM,
+                agent="classifier",
+                timings=timings,
             ),
         )
         logger.info("\n[DEFENDER]\n%s\n%s", defender_review, _SEP)
         logger.info("[MISCONCEPTION RAW] %r", raw_misc)
-        misconception_id, misconception_confidence = _parse_misconception(raw_misc, allowed_ids)
+        misconception_id, model_confidence, model_line = _parse_classifier_reply(raw_misc, allowed_ids)
+        misconception_confidence, evidence_line, confidence_band = weighted_confidence(
+            model_confidence, model_line, code, test_results
+        )
         recurrence_count = await repo.record_misconception(
             user_id=user_id,
             misconception_id=misconception_id,
@@ -382,7 +466,8 @@ async def run(
             f"Misconception: {misconception_id} (confidence {misconception_confidence:.2f}, prior occurrences: {recurrence_count}).\n\n"
             f"{escalation_instruction}"
         )
-        final_response = await _safe_generate(judge_prompt, _FAST_OPTS, judge_fallback, usage, system=_JUDGE_SYSTEM)
+        final_response = await _safe_generate(judge_prompt, _FAST_OPTS, judge_fallback, usage, system=_JUDGE_SYSTEM,
+                                              agent="judge", timings=timings)
         logger.info("\n[JUDGE]\n%s\n%s", final_response, _SEP)
     else:
         # --------------------------------------------------------------
@@ -402,7 +487,8 @@ async def run(
             f"Code:\n{code}\n\n"
             f"Test evidence:\n{evidence_str}\n\n"
             f"Misconception taxonomy (pick exactly one id):\n{misconception_options}\n\n"
-            f'Respond ONLY: {{"id": "<taxonomy_id>", "confidence": <0.0-1.0>, "feedback": "<sentence 1: genuine strength>. <sentence 2: Socratic question targeting the flaw>"}}'
+            f'Respond ONLY: {{"id": "<taxonomy_id>", "confidence": <0.0-1.0>, "line": <1-based line number of the faulty code>, '
+            f'"feedback": "<sentence 1: genuine strength>. <sentence 2: Socratic question targeting the flaw>"}}'
         )
         raw = await _safe_generate(
             single_prompt,
@@ -410,8 +496,13 @@ async def run(
             _json.dumps({"id": FALLBACK_ID, "confidence": 0.5, "feedback": judge_fallback}),
             usage,
             system=_SINGLE_SYSTEM,
+            agent="single",
+            timings=timings,
         )
-        misconception_id, misconception_confidence = _parse_misconception(raw, allowed_ids)
+        misconception_id, model_confidence, model_line = _parse_classifier_reply(raw, allowed_ids)
+        misconception_confidence, evidence_line, confidence_band = weighted_confidence(
+            model_confidence, model_line, code, test_results
+        )
         try:
             final_response = str(_json.loads(re.search(r"\{.*\}", raw, re.DOTALL).group(0)).get("feedback") or judge_fallback)
         except Exception:
@@ -423,10 +514,6 @@ async def run(
         )
 
     same_misconception_streak = recurrence_count >= 2
-    evidence_line = next(
-        (i + 1 for i, ln in enumerate(code.splitlines()) if ln.strip() and not ln.strip().startswith("#")),
-        1,
-    )
 
     # ------------------------------------------------------------------
     # Step 5 — Assemble agent logs + persist mastery signal
@@ -471,6 +558,10 @@ async def run(
         eval_mode=mode,
         llm_backend=llm_provider.get_llm().describe(),
         llm_latency_ms=round(sum(u["latency_ms"] for u in usage), 1),
+        rate_limit_wait_ms=round(sum(u.get("rate_limit_wait_ms", 0.0) for u in usage), 1),
+        agent_timings_ms=timings,
+        misconception_model_confidence=model_confidence,
+        confidence_band=confidence_band,
         total_latency_ms=round(total_ms, 1),
         llm_calls=len(usage),
         prompt_tokens=sum(u["prompt_tokens"] for u in usage),

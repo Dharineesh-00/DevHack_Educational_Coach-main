@@ -64,10 +64,18 @@ class ComplexityAgent(BaseAgent):
 
         Returns a safe fallback dict if the model returns invalid JSON.
         """
-        raw = await self.analyze(
-            context=code,
-            user_prompt="Analyse the time complexity, space complexity, and optimality of the code above.",
-        )
+        try:
+            raw = await self.analyze(
+                context=code,
+                user_prompt="Analyse the time complexity, space complexity, and optimality of the code above.",
+            )
+        except Exception as exc:  # model unreachable (e.g. Ollama not running): same safe fallback
+            return {
+                "time_complexity": "unknown",
+                "space_complexity": "unknown",
+                "is_optimal": False,
+                "_raw": f"model unavailable: {exc}",
+            }
         try:
             return json.loads(raw)
         except json.JSONDecodeError:

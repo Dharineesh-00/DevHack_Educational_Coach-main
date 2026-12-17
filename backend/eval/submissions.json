@@ -68,5 +68,285 @@
     "label": "loop_boundary_error",
     "note": "Loop starts at index 1 and skips the first token",
     "code": "def eval_rpn(tokens: list[str]) -> int:\n    stack = []\n    for i in range(1, len(tokens)):\n        tok = tokens[i]\n        if tok in '+-*/':\n            b = stack.pop()\n            a = stack.pop()\n            if tok == '+':\n                stack.append(a + b)\n            elif tok == '-':\n                stack.append(a - b)\n            elif tok == '*':\n                stack.append(a * b)\n            else:\n                stack.append(int(a / b))\n        else:\n            stack.append(int(tok))\n    return stack[-1] if stack else 0\n"
+  },
+  {
+    "id": "S11",
+    "problem_id": "valid-parentheses",
+    "label": "indexing_error",
+    "note": "Pops first and then peeks the new top, so it compares against the wrong element (and crashes on '()')",
+    "code": "def is_valid(s: str) -> bool:\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pairs:\n            if not stack:\n                return False\n            stack.pop()\n            if stack[-1] != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n"
+  },
+  {
+    "id": "S12",
+    "problem_id": "valid-parentheses",
+    "label": "conditional_logic_error",
+    "note": "Compares the popped opener with the closing bracket itself instead of its matching opener",
+    "code": "def is_valid(s: str) -> bool:\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != ch:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n"
+  },
+  {
+    "id": "S13",
+    "problem_id": "valid-parentheses",
+    "label": "algorithmic_logic_error",
+    "note": "Checks the top but never pops it, so matched pairs stay on the stack",
+    "code": "def is_valid(s: str) -> bool:\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack[-1] != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n"
+  },
+  {
+    "id": "S14",
+    "problem_id": "valid-parentheses",
+    "label": "loop_boundary_error",
+    "note": "Loop stops at len(s)-1, so the last character is never processed",
+    "code": "def is_valid(s: str) -> bool:\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for i in range(len(s) - 1):\n        ch = s[i]\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n"
+  },
+  {
+    "id": "S15",
+    "problem_id": "valid-parentheses",
+    "label": "loop_boundary_error",
+    "note": "Loop starts at index 1, so the first character is skipped",
+    "code": "def is_valid(s: str) -> bool:\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for i in range(1, len(s)):\n        ch = s[i]\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n"
+  },
+  {
+    "id": "S16",
+    "problem_id": "valid-parentheses",
+    "label": "complexity_analysis_error",
+    "note": "Correct output, but repeatedly rebuilds the string with replace(): O(n^2) instead of O(n)",
+    "code": "def is_valid(s: str) -> bool:\n    while '()' in s or '[]' in s or '{}' in s:\n        s = s.replace('()', '').replace('[]', '').replace('{}', '')\n    return s == ''\n"
+  },
+  {
+    "id": "S17",
+    "problem_id": "valid-parentheses",
+    "label": "initialization_error",
+    "note": "Stack starts with a sentinel '#', so the final emptiness check fails for valid input",
+    "code": "def is_valid(s: str) -> bool:\n    stack = ['#']\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pairs:\n            if stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n"
+  },
+  {
+    "id": "S18",
+    "problem_id": "valid-parentheses",
+    "label": "other_unspecified",
+    "note": "Syntax error (missing colon), so no logic is ever executed",
+    "code": "def is_valid(s: str) -> bool:\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n"
+  },
+  {
+    "id": "S19",
+    "problem_id": "min-stack",
+    "label": "complexity_analysis_error",
+    "note": "Correct output, but getMin sorts the whole stack on every call: O(n log n) instead of O(1)",
+    "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n\n    def push(self, val: int) -> None:\n        self.stack.append(val)\n\n    def pop(self) -> None:\n        self.stack.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def getMin(self) -> int:\n        return sorted(self.stack)[0]\n"
+  },
+  {
+    "id": "S20",
+    "problem_id": "min-stack",
+    "label": "indexing_error",
+    "note": "getMin reads mins[0] (the oldest minimum) instead of mins[-1]",
+    "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n        self.mins = []\n\n    def push(self, val: int) -> None:\n        self.stack.append(val)\n        if not self.mins or val <= self.mins[-1]:\n            self.mins.append(val)\n\n    def pop(self) -> None:\n        if self.stack.pop() == self.mins[-1]:\n            self.mins.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def getMin(self) -> int:\n        return self.mins[0]\n"
+  },
+  {
+    "id": "S21",
+    "problem_id": "min-stack",
+    "label": "loop_boundary_error",
+    "note": "getMin scan stops at len-1, so the most recently pushed value is never compared",
+    "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n\n    def push(self, val: int) -> None:\n        self.stack.append(val)\n\n    def pop(self) -> None:\n        self.stack.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def getMin(self) -> int:\n        best = self.stack[0]\n        for i in range(1, len(self.stack) - 1):\n            if self.stack[i] < best:\n                best = self.stack[i]\n        return best\n"
+  },
+  {
+    "id": "S22",
+    "problem_id": "min-stack",
+    "label": "loop_boundary_error",
+    "note": "getMin scan starts at index 1 with best=inf, so the bottom element is never compared",
+    "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n\n    def push(self, val: int) -> None:\n        self.stack.append(val)\n\n    def pop(self) -> None:\n        self.stack.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def getMin(self) -> int:\n        best = float('inf')\n        for i in range(1, len(self.stack)):\n            best = min(best, self.stack[i])\n        return best\n"
+  },
+  {
+    "id": "S23",
+    "problem_id": "min-stack",
+    "label": "conditional_logic_error",
+    "note": "Uses < instead of <= when tracking minimums, so duplicate minimums are lost on pop",
+    "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n        self.mins = []\n\n    def push(self, val: int) -> None:\n        self.stack.append(val)\n        if not self.mins or val < self.mins[-1]:\n            self.mins.append(val)\n\n    def pop(self) -> None:\n        if self.stack.pop() == self.mins[-1]:\n            self.mins.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def getMin(self) -> int:\n        return self.mins[-1]\n"
+  },
+  {
+    "id": "S24",
+    "problem_id": "min-stack",
+    "label": "conditional_logic_error",
+    "note": "Inverted check in pop: removes the minimum when the popped value is NOT the minimum",
+    "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n        self.mins = []\n\n    def push(self, val: int) -> None:\n        self.stack.append(val)\n        if not self.mins or val <= self.mins[-1]:\n            self.mins.append(val)\n\n    def pop(self) -> None:\n        if self.stack.pop() != self.mins[-1]:\n            self.mins.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def getMin(self) -> int:\n        return self.mins[-1]\n"
+  },
+  {
+    "id": "S25",
+    "problem_id": "min-stack",
+    "label": "algorithmic_logic_error",
+    "note": "pop never updates the minimum stack, so getMin returns a value that was already popped",
+    "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n        self.mins = []\n\n    def push(self, val: int) -> None:\n        self.stack.append(val)\n        if not self.mins or val <= self.mins[-1]:\n            self.mins.append(val)\n\n    def pop(self) -> None:\n        self.stack.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def getMin(self) -> int:\n        return self.mins[-1]\n"
+  },
+  {
+    "id": "S26",
+    "problem_id": "min-stack",
+    "label": "algorithmic_logic_error",
+    "note": "Pushes the new value onto the min stack instead of the running minimum",
+    "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n        self.mins = []\n\n    def push(self, val: int) -> None:\n        self.stack.append(val)\n        self.mins.append(val)\n\n    def pop(self) -> None:\n        self.stack.pop()\n        self.mins.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def getMin(self) -> int:\n        return self.mins[-1]\n"
+  },
+  {
+    "id": "S27",
+    "problem_id": "min-stack",
+    "label": "initialization_error",
+    "note": "Min stack is seeded with 0, so getMin returns 0 when all values are positive",
+    "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n        self.mins = [0]\n\n    def push(self, val: int) -> None:\n        self.stack.append(val)\n        if val <= self.mins[-1]:\n            self.mins.append(val)\n\n    def pop(self) -> None:\n        if self.stack.pop() == self.mins[-1]:\n            self.mins.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def getMin(self) -> int:\n        return self.mins[-1]\n"
+  },
+  {
+    "id": "S28",
+    "problem_id": "min-stack",
+    "label": "initialization_error",
+    "note": "Lists are class attributes, so state is shared between MinStack objects instead of reset per instance",
+    "code": "class MinStack:\n    stack = []\n    mins = []\n\n    def push(self, val: int) -> None:\n        self.stack.append(val)\n        if not self.mins or val <= self.mins[-1]:\n            self.mins.append(val)\n\n    def pop(self) -> None:\n        if self.stack.pop() == self.mins[-1]:\n            self.mins.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def getMin(self) -> int:\n        return self.mins[-1]\n"
+  },
+  {
+    "id": "S29",
+    "problem_id": "min-stack",
+    "label": "other_unspecified",
+    "note": "Method is named get_min, so the required getMin interface does not exist",
+    "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n        self.mins = []\n\n    def push(self, val: int) -> None:\n        self.stack.append(val)\n        if not self.mins or val <= self.mins[-1]:\n            self.mins.append(val)\n\n    def pop(self) -> None:\n        if self.stack.pop() == self.mins[-1]:\n            self.mins.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def get_min(self) -> int:\n        return self.mins[-1]\n"
+  },
+  {
+    "id": "S30",
+    "problem_id": "min-stack",
+    "label": "other_unspecified",
+    "note": "push is missing the self parameter, so every call raises a TypeError",
+    "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n        self.mins = []\n\n    def push(val: int) -> None:\n        self.stack.append(val)\n        if not self.mins or val <= self.mins[-1]:\n            self.mins.append(val)\n\n    def pop(self) -> None:\n        if self.stack.pop() == self.mins[-1]:\n            self.mins.pop()\n\n    def top(self) -> int:\n        return self.stack[-1]\n\n    def getMin(self) -> int:\n        return self.mins[-1]\n"
+  },
+  {
+    "id": "S31",
+    "problem_id": "daily-temperatures",
+    "label": "loop_boundary_error",
+    "note": "Inner loop starts at i+2, so the very next day is never checked",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    n = len(temperatures)\n    ans = [0] * n\n    for i in range(n):\n        for j in range(i + 2, n):\n            if temperatures[j] > temperatures[i]:\n                ans[i] = j - i\n                break\n    return ans\n"
+  },
+  {
+    "id": "S32",
+    "problem_id": "daily-temperatures",
+    "label": "conditional_logic_error",
+    "note": "Comparison is reversed: pops the stack when today is colder, not warmer",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    ans = [0] * len(temperatures)\n    stack = []\n    for i, t in enumerate(temperatures):\n        while stack and t < temperatures[stack[-1]]:\n            j = stack.pop()\n            ans[j] = i - j\n        stack.append(i)\n    return ans\n"
+  },
+  {
+    "id": "S33",
+    "problem_id": "daily-temperatures",
+    "label": "initialization_error",
+    "note": "Answer list is created one element too short, so writing the last day fails",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    n = len(temperatures)\n    ans = [0] * (n - 1)\n    stack = []\n    for i in range(n):\n        while stack and temperatures[i] > temperatures[stack[-1]]:\n            j = stack.pop()\n            ans[j] = i - j\n        stack.append(i)\n    return ans\n"
+  },
+  {
+    "id": "S34",
+    "problem_id": "daily-temperatures",
+    "label": "indexing_error",
+    "note": "Stores the index of the warmer day (j) instead of the distance (j - i)",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    n = len(temperatures)\n    ans = [0] * n\n    for i in range(n):\n        for j in range(i + 1, n):\n            if temperatures[j] > temperatures[i]:\n                ans[i] = j\n                break\n    return ans\n"
+  },
+  {
+    "id": "S35",
+    "problem_id": "daily-temperatures",
+    "label": "indexing_error",
+    "note": "Compares today's temperature with the index on the stack instead of temperatures[index]",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    ans = [0] * len(temperatures)\n    stack = []\n    for i, t in enumerate(temperatures):\n        while stack and t > stack[-1]:\n            j = stack.pop()\n            ans[j] = i - j\n        stack.append(i)\n    return ans\n"
+  },
+  {
+    "id": "S36",
+    "problem_id": "daily-temperatures",
+    "label": "algorithmic_logic_error",
+    "note": "Never pushes the current day onto the stack, so no day ever waits for a warmer one",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    ans = [0] * len(temperatures)\n    stack = []\n    for i, t in enumerate(temperatures):\n        while stack and t > temperatures[stack[-1]]:\n            j = stack.pop()\n            ans[j] = i - j\n    return ans\n"
+  },
+  {
+    "id": "S37",
+    "problem_id": "daily-temperatures",
+    "label": "algorithmic_logic_error",
+    "note": "Searches backwards for a previous warmer day instead of forwards for a future one",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    n = len(temperatures)\n    ans = [0] * n\n    for i in range(n):\n        for j in range(i - 1, -1, -1):\n            if temperatures[j] > temperatures[i]:\n                ans[i] = i - j\n                break\n    return ans\n"
+  },
+  {
+    "id": "S38",
+    "problem_id": "daily-temperatures",
+    "label": "complexity_analysis_error",
+    "note": "Correct output, but brute-force nested loops: O(n^2) instead of the O(n) monotonic stack",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    n = len(temperatures)\n    ans = [0] * n\n    for i in range(n):\n        for j in range(i + 1, n):\n            if temperatures[j] > temperatures[i]:\n                ans[i] = j - i\n                break\n    return ans\n"
+  },
+  {
+    "id": "S39",
+    "problem_id": "daily-temperatures",
+    "label": "complexity_analysis_error",
+    "note": "Correct output, but slices the remaining list for every day: O(n^2) time and memory",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    ans = []\n    for i, t in enumerate(temperatures):\n        rest = temperatures[i + 1:]\n        warmer = [k for k, x in enumerate(rest) if x > t]\n        ans.append(warmer[0] + 1 if warmer else 0)\n    return ans\n"
+  },
+  {
+    "id": "S40",
+    "problem_id": "daily-temperatures",
+    "label": "other_unspecified",
+    "note": "Forgets to return the answer, so the function returns None",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    ans = [0] * len(temperatures)\n    stack = []\n    for i, t in enumerate(temperatures):\n        while stack and t > temperatures[stack[-1]]:\n            j = stack.pop()\n            ans[j] = i - j\n        stack.append(i)\n"
+  },
+  {
+    "id": "S41",
+    "problem_id": "daily-temperatures",
+    "label": "other_unspecified",
+    "note": "Typo in a variable name (answer vs ans) raises NameError",
+    "code": "def daily_temperatures(temperatures: list[int]) -> list[int]:\n    ans = [0] * len(temperatures)\n    stack = []\n    for i, t in enumerate(temperatures):\n        while stack and t > temperatures[stack[-1]]:\n            j = stack.pop()\n            answer[j] = i - j\n        stack.append(i)\n    return ans\n"
+  },
+  {
+    "id": "S42",
+    "problem_id": "evaluate-rpn",
+    "label": "algorithmic_logic_error",
+    "note": "Uses floor division (//), which rounds negative results the wrong way instead of truncating",
+    "code": "def eval_rpn(tokens: list[str]) -> int:\n    stack = []\n    for t in tokens:\n        if t in ('+', '-', '*', '/'):\n            b = stack.pop()\n            a = stack.pop()\n            if t == '+':\n                stack.append(a + b)\n            elif t == '-':\n                stack.append(a - b)\n            elif t == '*':\n                stack.append(a * b)\n            else:\n                stack.append(a // b)\n        else:\n            stack.append(int(t))\n    return stack[-1]\n"
+  },
+  {
+    "id": "S43",
+    "problem_id": "evaluate-rpn",
+    "label": "loop_boundary_error",
+    "note": "Loop stops at len(tokens)-1, so the last operator is never applied",
+    "code": "def eval_rpn(tokens: list[str]) -> int:\n    stack = []\n    for i in range(len(tokens) - 1):\n        t = tokens[i]\n        if t in ('+', '-', '*', '/'):\n            b = stack.pop()\n            a = stack.pop()\n            if t == '+':\n                stack.append(a + b)\n            elif t == '-':\n                stack.append(a - b)\n            elif t == '*':\n                stack.append(a * b)\n            else:\n                stack.append(int(a / b))\n        else:\n            stack.append(int(t))\n    return stack[-1]\n"
+  },
+  {
+    "id": "S44",
+    "problem_id": "evaluate-rpn",
+    "label": "indexing_error",
+    "note": "Takes the first operand from the bottom of the stack (pop(0)) instead of the top",
+    "code": "def eval_rpn(tokens: list[str]) -> int:\n    stack = []\n    for t in tokens:\n        if t in ('+', '-', '*', '/'):\n            b = stack.pop()\n            a = stack.pop(0)\n            if t == '+':\n                stack.append(a + b)\n            elif t == '-':\n                stack.append(a - b)\n            elif t == '*':\n                stack.append(a * b)\n            else:\n                stack.append(int(a / b))\n        else:\n            stack.append(int(t))\n    return stack[-1]\n"
+  },
+  {
+    "id": "S45",
+    "problem_id": "evaluate-rpn",
+    "label": "indexing_error",
+    "note": "Reads operands from the token list at positions i-2 and i-1 instead of from the stack",
+    "code": "def eval_rpn(tokens: list[str]) -> int:\n    stack = []\n    for i, t in enumerate(tokens):\n        if t in ('+', '-', '*', '/'):\n            a = int(tokens[i - 2])\n            b = int(tokens[i - 1])\n            if t == '+':\n                stack.append(a + b)\n            elif t == '-':\n                stack.append(a - b)\n            elif t == '*':\n                stack.append(a * b)\n            else:\n                stack.append(int(a / b))\n        else:\n            stack.append(int(t))\n    return stack[-1]\n"
+  },
+  {
+    "id": "S46",
+    "problem_id": "evaluate-rpn",
+    "label": "conditional_logic_error",
+    "note": "Uses isdigit() to detect numbers, so negative numbers like '-11' are treated as operators",
+    "code": "def eval_rpn(tokens: list[str]) -> int:\n    stack = []\n    for t in tokens:\n        if t.isdigit():\n            stack.append(int(t))\n        else:\n            b = stack.pop()\n            a = stack.pop()\n            if t == '+':\n                stack.append(a + b)\n            elif t == '-':\n                stack.append(a - b)\n            elif t == '*':\n                stack.append(a * b)\n            else:\n                stack.append(int(a / b))\n    return stack[-1]\n"
+  },
+  {
+    "id": "S47",
+    "problem_id": "evaluate-rpn",
+    "label": "conditional_logic_error",
+    "note": "Wrong sign check for division: floors when the operands have different signs instead of truncating",
+    "code": "def eval_rpn(tokens: list[str]) -> int:\n    stack = []\n    for t in tokens:\n        if t in ('+', '-', '*', '/'):\n            b = stack.pop()\n            a = stack.pop()\n            if t == '+':\n                stack.append(a + b)\n            elif t == '-':\n                stack.append(a - b)\n            elif t == '*':\n                stack.append(a * b)\n            else:\n                stack.append(a // b if a * b < 0 else int(a / b))\n        else:\n            stack.append(int(t))\n    return stack[-1]\n"
+  },
+  {
+    "id": "S48",
+    "problem_id": "evaluate-rpn",
+    "label": "complexity_analysis_error",
+    "note": "Correct output, but copies the whole stack on every operator: O(n^2) instead of O(n)",
+    "code": "def eval_rpn(tokens: list[str]) -> int:\n    stack = []\n    for t in tokens:\n        if t in ('+', '-', '*', '/'):\n            a, b = stack[-2], stack[-1]\n            if t == '+':\n                val = a + b\n            elif t == '-':\n                val = a - b\n            elif t == '*':\n                val = a * b\n            else:\n                val = int(a / b)\n            stack = stack[:-2] + [val]\n        else:\n            stack = stack + [int(t)]\n    return stack[-1]\n"
+  },
+  {
+    "id": "S49",
+    "problem_id": "evaluate-rpn",
+    "label": "initialization_error",
+    "note": "Base case for a single token returns 0 instead of the number itself",
+    "code": "def eval_rpn(tokens: list[str]) -> int:\n    if len(tokens) < 2:\n        return 0\n    stack = []\n    for t in tokens:\n        if t in ('+', '-', '*', '/'):\n            b = stack.pop()\n            a = stack.pop()\n            if t == '+':\n                stack.append(a + b)\n            elif t == '-':\n                stack.append(a - b)\n            elif t == '*':\n                stack.append(a * b)\n            else:\n                stack.append(int(a / b))\n        else:\n            stack.append(int(t))\n    return stack[-1]\n"
+  },
+  {
+    "id": "S50",
+    "problem_id": "evaluate-rpn",
+    "label": "other_unspecified",
+    "note": "Function is named evalRPN, so the required eval_rpn entry point is missing",
+    "code": "def evalRPN(tokens: list[str]) -> int:\n    stack = []\n    for t in tokens:\n        if t in ('+', '-', '*', '/'):\n            b = stack.pop()\n            a = stack.pop()\n            if t == '+':\n                stack.append(a + b)\n            elif t == '-':\n                stack.append(a - b)\n            elif t == '*':\n                stack.append(a * b)\n            else:\n                stack.append(int(a / b))\n        else:\n            stack.append(int(t))\n    return stack[-1]\n"
   }
 ]

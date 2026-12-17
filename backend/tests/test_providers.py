@@ -43,7 +43,7 @@ from services.llm_provider import LLMClient, LLMUnavailableError
 
 
 def run(coro):
-    return asyncio.get_event_loop().run_until_complete(coro)
+    return asyncio.run(coro)
 
 
 # ---------------------------------------------------------------------------
@@ -209,7 +209,7 @@ class TestGroqProvider:
         r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
                                   repo=MockMetricsRepository(), eval_mode="multi"))
         assert r.misconception_id == "conditional_logic_error"
-        assert r.misconception_confidence == pytest.approx(0.85)
+        assert r.misconception_model_confidence == pytest.approx(0.85)  # raw model score; stored C is the weighted formula
 
     def test_groq_rate_limit_falls_back_gracefully(self):
         """If Groq returns 429 and retries are exhausted, fallback hint is used."""

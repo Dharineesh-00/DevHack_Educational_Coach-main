@@ -201,6 +201,8 @@ async def submit_code(payload: CodeRequest) -> SubmitResponse:
             "llm_calls": result.llm_calls,
             "prompt_tokens": result.prompt_tokens,
             "completion_tokens": result.completion_tokens,
+            "agent_timings_ms": result.agent_timings_ms,
+            "confidence_band": result.confidence_band,
         },
     )
 
