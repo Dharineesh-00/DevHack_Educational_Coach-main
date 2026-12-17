@@ -1,0 +1,167 @@
+{
+  "tag": "before",
+  "mode": "multi",
+  "backend": "offline",
+  "timestamp": "2025-01-01T00:00:00+00:00",
+  "n": 10,
+  "metrics": {
+    "accuracy": 0.5,
+    "macro_f1": 0.45,
+    "mean_latency_ms": 120.0,
+    "median_latency_ms": 115.0,
+    "mean_tokens": 410.0,
+    "total_tokens": 4100,
+    "llm_calls_per_sub": 3.0,
+    "per_category": {
+      "loop_boundary_error":      {"tp": 1, "fp": 1, "fn": 1, "tn": 7, "precision": 0.5,  "recall": 0.5,  "f1": 0.5,  "support": 2},
+      "indexing_error":           {"tp": 1, "fp": 1, "fn": 1, "tn": 7, "precision": 0.5,  "recall": 0.5,  "f1": 0.5,  "support": 2},
+      "conditional_logic_error":  {"tp": 1, "fp": 1, "fn": 1, "tn": 7, "precision": 0.5,  "recall": 0.5,  "f1": 0.5,  "support": 2},
+      "algorithmic_logic_error":  {"tp": 1, "fp": 2, "fn": 1, "tn": 6, "precision": 0.33, "recall": 0.5,  "f1": 0.4,  "support": 2},
+      "complexity_analysis_error":{"tp": 0, "fp": 0, "fn": 1, "tn": 9, "precision": 0.0,  "recall": 0.0,  "f1": 0.0,  "support": 1},
+      "initialization_error":     {"tp": 0, "fp": 1, "fn": 1, "tn": 8, "precision": 0.0,  "recall": 0.0,  "f1": 0.0,  "support": 1},
+      "other_unspecified":        {"tp": 0, "fp": 0, "fn": 0, "tn": 10,"precision": 0.0,  "recall": 0.0,  "f1": 0.0,  "support": 0}
+    }
+  },
+  "rows": [
+    {
+      "id": "S01", "problem_id": "valid-parentheses",
+      "gold": "indexing_error", "pred": "conditional_logic_error",
+      "correct": false, "confidence": 0.6,
+      "latency_ms": 118.0, "llm_calls": 3,
+      "prompt_tokens": 320, "completion_tokens": 95, "total_tokens": 415,
+      "feedback": "Your stack-based approach is a good starting point for bracket matching. Have you considered what happens when the string starts with a closing bracket and the stack is empty?",
+      "agent_logs": [
+        "[TESTS] 1/5 passed (failed)",
+        "[CRITIC] The code fails when a closing bracket appears before any opening bracket because stack[-1] raises an IndexError on an empty list.",
+        "[DEFENDER] The use of a dictionary for bracket pairs is a clean and correct design choice.",
+        "[JUDGE] Your stack-based approach is a good starting point for bracket matching. Have you considered what happens when the string starts with a closing bracket and the stack is empty?"
+      ]
+    },
+    {
+      "id": "S02", "problem_id": "valid-parentheses",
+      "gold": "conditional_logic_error", "pred": "conditional_logic_error",
+      "correct": true, "confidence": 0.75,
+      "latency_ms": 122.0, "llm_calls": 3,
+      "prompt_tokens": 310, "completion_tokens": 90, "total_tokens": 400,
+      "feedback": "You correctly use a stack and a pairs dictionary. Why does your function return True even when there are unmatched closing brackets remaining?",
+      "agent_logs": [
+        "[TESTS] 2/5 passed (failed)",
+        "[CRITIC] The function always returns True regardless of stack state; the final emptiness check is missing.",
+        "[DEFENDER] The stack and pairs dictionary are correctly initialised.",
+        "[JUDGE] You correctly use a stack and a pairs dictionary. Why does your function return True even when there are unmatched closing brackets remaining?"
+      ]
+    },
+    {
+      "id": "S03", "problem_id": "valid-parentheses",
+      "gold": "algorithmic_logic_error", "pred": "algorithmic_logic_error",
+      "correct": true, "confidence": 0.7,
+      "latency_ms": 115.0, "llm_calls": 3,
+      "prompt_tokens": 300, "completion_tokens": 88, "total_tokens": 388,
+      "feedback": "Your balance counter correctly rejects strings with more closes than opens. Why does '([)]' pass your check even though the bracket types are mismatched?",
+      "agent_logs": [
+        "[TESTS] 2/5 passed (failed)",
+        "[CRITIC] Counting balance ignores bracket type; '([)]' has balanced counts but mismatched types.",
+        "[DEFENDER] The early-exit on negative balance is a correct optimisation.",
+        "[JUDGE] Your balance counter correctly rejects strings with more closes than opens. Why does '([)]' pass your check even though the bracket types are mismatched?"
+      ]
+    },
+    {
+      "id": "S04", "problem_id": "min-stack",
+      "gold": "complexity_analysis_error", "pred": "algorithmic_logic_error",
+      "correct": false, "confidence": 0.5,
+      "latency_ms": 125.0, "llm_calls": 3,
+      "prompt_tokens": 330, "completion_tokens": 100, "total_tokens": 430,
+      "feedback": "Your MinStack correctly implements push, pop, and top. What is the time complexity of your getMin operation?",
+      "agent_logs": [
+        "[TESTS] 5/5 passed (passed)",
+        "[CRITIC] All tests pass. The getMin method scans the entire list on every call.",
+        "[DEFENDER] push, pop, and top are all O(1) and correct.",
+        "[JUDGE] Your MinStack correctly implements push, pop, and top. What is the time complexity of your getMin operation?"
+      ]
+    },
+    {
+      "id": "S05", "problem_id": "min-stack",
+      "gold": "indexing_error", "pred": "indexing_error",
+      "correct": true, "confidence": 0.8,
+      "latency_ms": 110.0, "llm_calls": 3,
+      "prompt_tokens": 315, "completion_tokens": 92, "total_tokens": 407,
+      "feedback": "Your auxiliary mins stack correctly tracks the running minimum. Why does top() return self.items[0] instead of the last element pushed?",
+      "agent_logs": [
+        "[TESTS] 3/5 passed (failed)",
+        "[CRITIC] top() reads index 0 (bottom of stack) instead of index -1 (top of stack).",
+        "[DEFENDER] The mins stack logic is correct and efficient.",
+        "[JUDGE] Your auxiliary mins stack correctly tracks the running minimum. Why does top() return self.items[0] instead of the last element pushed?"
+      ]
+    },
+    {
+      "id": "S06", "problem_id": "daily-temperatures",
+      "gold": "loop_boundary_error", "pred": "loop_boundary_error",
+      "correct": true, "confidence": 0.7,
+      "latency_ms": 119.0, "llm_calls": 3,
+      "prompt_tokens": 325, "completion_tokens": 95, "total_tokens": 420,
+      "feedback": "Your nested loop approach correctly finds warmer days for most indices. Why does the inner loop stop at n-1 instead of n?",
+      "agent_logs": [
+        "[TESTS] 4/5 passed (failed)",
+        "[CRITIC] The inner loop range(i+1, n-1) excludes the last index, so the final day is never checked.",
+        "[DEFENDER] The outer loop and answer array initialisation are correct.",
+        "[JUDGE] Your nested loop approach correctly finds warmer days for most indices. Why does the inner loop stop at n-1 instead of n?"
+      ]
+    },
+    {
+      "id": "S07", "problem_id": "daily-temperatures",
+      "gold": "conditional_logic_error", "pred": "algorithmic_logic_error",
+      "correct": false, "confidence": 0.55,
+      "latency_ms": 121.0, "llm_calls": 3,
+      "prompt_tokens": 318, "completion_tokens": 91, "total_tokens": 409,
+      "feedback": "Your monotonic stack approach is the right algorithm for this problem. What does the condition temperatures[stack[-1]] <= t do differently from < t?",
+      "agent_logs": [
+        "[TESTS] 3/5 passed (failed)",
+        "[CRITIC] The condition <= t pops on equal temperatures, treating them as warmer days.",
+        "[DEFENDER] The stack-based approach and enumerate usage are correct.",
+        "[JUDGE] Your monotonic stack approach is the right algorithm for this problem. What does the condition temperatures[stack[-1]] <= t do differently from < t?"
+      ]
+    },
+    {
+      "id": "S08", "problem_id": "daily-temperatures",
+      "gold": "initialization_error", "pred": "other_unspecified",
+      "correct": false, "confidence": 0.4,
+      "latency_ms": 116.0, "llm_calls": 3,
+      "prompt_tokens": 312, "completion_tokens": 89, "total_tokens": 401,
+      "feedback": "Your monotonic stack correctly computes the number of days to wait. What should the answer be for a day with no warmer future temperature?",
+      "agent_logs": [
+        "[TESTS] 4/5 passed (failed)",
+        "[CRITIC] answer is initialised to -1; days with no warmer future day should return 0.",
+        "[DEFENDER] The stack logic and index arithmetic are correct.",
+        "[JUDGE] Your monotonic stack correctly computes the number of days to wait. What should the answer be for a day with no warmer future temperature?"
+      ]
+    },
+    {
+      "id": "S09", "problem_id": "evaluate-rpn",
+      "gold": "algorithmic_logic_error", "pred": "algorithmic_logic_error",
+      "correct": true, "confidence": 0.75,
+      "latency_ms": 123.0, "llm_calls": 3,
+      "prompt_tokens": 322, "completion_tokens": 93, "total_tokens": 415,
+      "feedback": "Your stack-based RPN evaluator handles addition and multiplication correctly. For subtraction, which operand should be the minuend and which the subtrahend?",
+      "agent_logs": [
+        "[TESTS] 2/5 passed (failed)",
+        "[CRITIC] a and b are popped in the wrong order; for '-' and '/', a should be the second operand popped.",
+        "[DEFENDER] The stack structure and operator dispatch are correct.",
+        "[JUDGE] Your stack-based RPN evaluator handles addition and multiplication correctly. For subtraction, which operand should be the minuend and which the subtrahend?"
+      ]
+    },
+    {
+      "id": "S10", "problem_id": "evaluate-rpn",
+      "gold": "loop_boundary_error", "pred": "indexing_error",
+      "correct": false, "confidence": 0.5,
+      "latency_ms": 117.0, "llm_calls": 3,
+      "prompt_tokens": 308, "completion_tokens": 87, "total_tokens": 395,
+      "feedback": "Your RPN evaluator correctly handles operators and integer conversion. Why does the loop start at index 1 instead of 0?",
+      "agent_logs": [
+        "[TESTS] 1/5 passed (failed)",
+        "[CRITIC] range(1, len(tokens)) skips the first token entirely.",
+        "[DEFENDER] The operator handling and integer conversion are correct.",
+        "[JUDGE] Your RPN evaluator correctly handles operators and integer conversion. Why does the loop start at index 1 instead of 0?"
+      ]
+    }
+  ]
+}

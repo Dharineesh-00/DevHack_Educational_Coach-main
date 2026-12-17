@@ -387,11 +387,13 @@ def format_test_evidence(test_results: TestResults) -> str:
     failed_tests = [t for t in test_results.tests if not t.passed]
     if failed_tests:
         lines.append("FAILED TESTS:")
-        for t in failed_tests:
+        for t in failed_tests[:3]:  # cap at 3 to limit LLM token cost
             if t.error:
                 lines.append(f"- Test #{t.test_id}: input = {t.input!r} -> Error: {t.error}")
             else:
                 lines.append(f"- Test #{t.test_id}: input = {t.input!r} -> expected = {t.expected!r}, actual = {t.actual!r}")
+        if len(failed_tests) > 3:
+            lines.append(f"- ...and {len(failed_tests) - 3} more failed test(s)")
     else:
         lines.append("All test cases passed successfully.")
 
