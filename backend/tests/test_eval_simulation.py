@@ -175,3 +175,10 @@ def test_checkpointed_run_stops_on_quota_and_resumes():
         llm_provider.set_llm(None)
     assert [r["id"] for r in out["rows"]] == [s["id"] for s in subs]
     assert all(r["llm_calls"] == 4 for r in out["rows"])
+
+
+def test_critical_path_latency_counts_parallel_stage_once():
+    from eval.run_benchmark import critical_path_ms
+    t = {"tests": 30, "critic": 1000, "defender": 1500, "classifier": 900, "judge": 800}
+    assert critical_path_ms(t) == 30 + 1000 + 1500 + 800
+    assert critical_path_ms({"tests": 30, "single": 700}) == 730

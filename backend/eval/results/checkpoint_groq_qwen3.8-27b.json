@@ -1,0 +1,1805 @@
+{
+  "llm_backend": "groq:qwen/qwen3.8-27b",
+  "rows": {
+    "single": [
+      {
+        "id": "S01",
+        "problem_id": "valid-parentheses",
+        "gold": "indexing_error",
+        "pred": "indexing_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 7,
+        "correct": true,
+        "tests": "5/6",
+        "latency_ms": 829.7,
+        "llm_latency_ms_sum": 768.0,
+        "rate_limit_wait_ms": 0.0,
+        "agent_timings_ms": {
+          "tests": 61.7,
+          "single": 768.0
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 486,
+        "completion_tokens": 71,
+        "total_tokens": 557,
+        "feedback": "Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle the pairing logic. What happens to the stack when you encounter a closing bracket before any opening bracket has been pushed?",
+        "agent_logs": [
+          "[TESTS] 5/6 passed (test_failure)",
+          "[SINGLE] Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle the pairing logic. What happens to the stack when you encounter a closing bracket before any opening bracket has been pushed?"
+        ]
+      },
+      {
+        "id": "S02",
+        "problem_id": "valid-parentheses",
+        "gold": "conditional_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 10,
+        "correct": false,
+        "tests": "3/6",
+        "latency_ms": 354.2,
+        "llm_latency_ms_sum": 320.2,
+        "rate_limit_wait_ms": 0.0,
+        "agent_timings_ms": {
+          "tests": 34.0,
+          "single": 320.2
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 519,
+        "completion_tokens": 75,
+        "total_tokens": 594,
+        "feedback": "Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle the pairing logic. Why does the function always return True regardless of whether the stack is empty at the end of the loop?",
+        "agent_logs": [
+          "[TESTS] 3/6 passed (test_failure)",
+          "[SINGLE] Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle the pairing logic. Why does the function always return True regardless of whether the stack is empty at the end of the loop?"
+        ]
+      },
+      {
+        "id": "S03",
+        "problem_id": "valid-parentheses",
+        "gold": "algorithmic_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 4,
+        "correct": true,
+        "tests": "4/6",
+        "latency_ms": 520.2,
+        "llm_latency_ms_sum": 483.2,
+        "rate_limit_wait_ms": 0.0,
+        "agent_timings_ms": {
+          "tests": 37.0,
+          "single": 483.2
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 489,
+        "completion_tokens": 85,
+        "total_tokens": 574,
+        "feedback": "Your approach correctly tracks the overall balance of parentheses to ensure the string is not empty or unbalanced in count. However, how does your code distinguish between matching pairs like '()' and mismatched pairs like '()' vs '[]' when they both affect the balance counter equally?",
+        "agent_logs": [
+          "[TESTS] 4/6 passed (test_failure)",
+          "[SINGLE] Your approach correctly tracks the overall balance of parentheses to ensure the string is not empty or unbalanced in count. However, how does your code distinguish between matching pairs like '()' and mismatched pairs like '()' vs '[]' when they both affect the balance counter equally?"
+        ]
+      },
+      {
+        "id": "S04",
+        "problem_id": "min-stack",
+        "gold": "complexity_analysis_error",
+        "pred": "complexity_analysis_error",
+        "confidence": 0.83,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 11,
+        "correct": true,
+        "tests": "4/4",
+        "latency_ms": 398.1,
+        "llm_latency_ms_sum": 366.9,
+        "rate_limit_wait_ms": 0.0,
+        "agent_timings_ms": {
+          "tests": 31.1,
+          "single": 367.0
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 473,
+        "completion_tokens": 71,
+        "total_tokens": 544,
+        "feedback": "Your implementation correctly handles all stack operations and returns the right minimum value for the given tests. However, consider how the time complexity of finding the minimum changes as the stack grows larger than the test cases.",
+        "agent_logs": [
+          "[TESTS] 4/4 passed (all_tests_passed)",
+          "[SINGLE] Your implementation correctly handles all stack operations and returns the right minimum value for the given tests. However, consider how the time complexity of finding the minimum changes as the stack grows larger than the test cases."
+        ]
+      },
+      {
+        "id": "S05",
+        "problem_id": "min-stack",
+        "gold": "indexing_error",
+        "pred": "indexing_error",
+        "confidence": 0.68,
+        "model_confidence": 0.95,
+        "confidence_band": "moderate",
+        "evidence_line": 1,
+        "correct": true,
+        "tests": "3/4",
+        "latency_ms": 360.9,
+        "llm_latency_ms_sum": 333.2,
+        "rate_limit_wait_ms": 0.0,
+        "agent_timings_ms": {
+          "tests": 27.7,
+          "single": 333.2
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 603,
+        "completion_tokens": 65,
+        "total_tokens": 668,
+        "feedback": "Your auxiliary stack for tracking minimums is implemented correctly and efficiently. When retrieving the top element, why are you accessing the first item in the list instead of the last one?",
+        "agent_logs": [
+          "[TESTS] 3/4 passed (test_failure)",
+          "[SINGLE] Your auxiliary stack for tracking minimums is implemented correctly and efficiently. When retrieving the top element, why are you accessing the first item in the list instead of the last one?"
+        ]
+      },
+      {
+        "id": "S06",
+        "problem_id": "daily-temperatures",
+        "gold": "loop_boundary_error",
+        "pred": "loop_boundary_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 5,
+        "correct": true,
+        "tests": "3/6",
+        "latency_ms": 502.7,
+        "llm_latency_ms_sum": 471.8,
+        "rate_limit_wait_ms": 0.0,
+        "agent_timings_ms": {
+          "tests": 30.9,
+          "single": 471.8
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 610,
+        "completion_tokens": 85,
+        "total_tokens": 695,
+        "feedback": "Your nested loop structure correctly identifies the general approach of comparing each day with subsequent days. Why does your inner loop stop at `n - 1` instead of `n`, and how does this affect the ability to find a warmer day on the very last day of the array?",
+        "agent_logs": [
+          "[TESTS] 3/6 passed (test_failure)",
+          "[SINGLE] Your nested loop structure correctly identifies the general approach of comparing each day with subsequent days. Why does your inner loop stop at `n - 1` instead of `n`, and how does this affect the ability to find a warmer day on the very last day of the array?"
+        ]
+      },
+      {
+        "id": "S07",
+        "problem_id": "daily-temperatures",
+        "gold": "conditional_logic_error",
+        "pred": "conditional_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 5,
+        "correct": true,
+        "tests": "5/6",
+        "latency_ms": 661.2,
+        "llm_latency_ms_sum": 629.8,
+        "rate_limit_wait_ms": 0.0,
+        "agent_timings_ms": {
+          "tests": 31.4,
+          "single": 629.8
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 517,
+        "completion_tokens": 79,
+        "total_tokens": 596,
+        "feedback": "Your use of a monotonic stack to track indices is a strong approach for this problem. When the current temperature is equal to a previous one, should that previous day be considered 'warmer' for the purpose of finding the next strictly higher temperature?",
+        "agent_logs": [
+          "[TESTS] 5/6 passed (test_failure)",
+          "[SINGLE] Your use of a monotonic stack to track indices is a strong approach for this problem. When the current temperature is equal to a previous one, should that previous day be considered 'warmer' for the purpose of finding the next strictly higher temperature?"
+        ]
+      },
+      {
+        "id": "S08",
+        "problem_id": "daily-temperatures",
+        "gold": "initialization_error",
+        "pred": "initialization_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 2,
+        "correct": true,
+        "tests": "0/6",
+        "latency_ms": 469.8,
+        "llm_latency_ms_sum": 442.2,
+        "rate_limit_wait_ms": 0.0,
+        "agent_timings_ms": {
+          "tests": 27.6,
+          "single": 442.2
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 674,
+        "completion_tokens": 79,
+        "total_tokens": 753,
+        "feedback": "Your use of a monotonic stack to efficiently track pending temperatures is a strong algorithmic choice. Why do the last elements in your output remain -1 instead of 0, and what does that value signify in the context of the problem's definition?",
+        "agent_logs": [
+          "[TESTS] 0/6 passed (test_failure)",
+          "[SINGLE] Your use of a monotonic stack to efficiently track pending temperatures is a strong algorithmic choice. Why do the last elements in your output remain -1 instead of 0, and what does that value signify in the context of the problem's definition?"
+        ]
+      },
+      {
+        "id": "S09",
+        "problem_id": "evaluate-rpn",
+        "gold": "algorithmic_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 6,
+        "correct": true,
+        "tests": "2/6",
+        "latency_ms": 365.0,
+        "llm_latency_ms_sum": 336.3,
+        "rate_limit_wait_ms": 0.0,
+        "agent_timings_ms": {
+          "tests": 28.7,
+          "single": 336.3
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 631,
+        "completion_tokens": 76,
+        "total_tokens": 707,
+        "feedback": "Your stack-based approach correctly identifies when to perform operations versus when to push values. When you pop two operands from the stack, how does the order of those pops affect the result of non-commutative operations like subtraction and division?",
+        "agent_logs": [
+          "[TESTS] 2/6 passed (test_failure)",
+          "[SINGLE] Your stack-based approach correctly identifies when to perform operations versus when to push values. When you pop two operands from the stack, how does the order of those pops affect the result of non-commutative operations like subtraction and division?"
+        ]
+      },
+      {
+        "id": "S10",
+        "problem_id": "evaluate-rpn",
+        "gold": "loop_boundary_error",
+        "pred": "loop_boundary_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 3,
+        "correct": true,
+        "tests": "0/6",
+        "latency_ms": 385.6,
+        "llm_latency_ms_sum": 350.8,
+        "rate_limit_wait_ms": 0.0,
+        "agent_timings_ms": {
+          "tests": 34.8,
+          "single": 350.8
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 647,
+        "completion_tokens": 77,
+        "total_tokens": 724,
+        "feedback": "Your stack-based approach correctly identifies the need to process operators by popping operands. Why does your loop start at index 1 instead of 0, causing the first token to be skipped and leaving the stack empty when the first operator is encountered?",
+        "agent_logs": [
+          "[TESTS] 0/6 passed (test_failure)",
+          "[SINGLE] Your stack-based approach correctly identifies the need to process operators by popping operands. Why does your loop start at index 1 instead of 0, causing the first token to be skipped and leaving the stack empty when the first operator is encountered?"
+        ]
+      },
+      {
+        "id": "S11",
+        "problem_id": "valid-parentheses",
+        "gold": "indexing_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 9,
+        "correct": false,
+        "tests": "2/6",
+        "latency_ms": 799.1,
+        "llm_latency_ms_sum": 768.0,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 31.1,
+          "single": 768.0
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 550,
+        "completion_tokens": 77,
+        "total_tokens": 627,
+        "feedback": "Your use of a dictionary to map closing to opening brackets is a clean and efficient way to handle the pairing logic. When you pop an element from the stack, how does that affect the availability of the top element for the subsequent comparison?",
+        "agent_logs": [
+          "[TESTS] 2/6 passed (test_failure)",
+          "[SINGLE] Your use of a dictionary to map closing to opening brackets is a clean and efficient way to handle the pairing logic. When you pop an element from the stack, how does that affect the availability of the top element for the subsequent comparison?"
+        ]
+      },
+      {
+        "id": "S12",
+        "problem_id": "valid-parentheses",
+        "gold": "conditional_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 7,
+        "correct": false,
+        "tests": "4/6",
+        "latency_ms": 1101.3,
+        "llm_latency_ms_sum": 1059.9,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 41.3,
+          "single": 1060.0
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 501,
+        "completion_tokens": 91,
+        "total_tokens": 592,
+        "feedback": "Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle the pairing logic. When you pop an element from the stack, how does the value you retrieve relate to the current character `ch` in terms of which one is the opening and which is the closing bracket?",
+        "agent_logs": [
+          "[TESTS] 4/6 passed (test_failure)",
+          "[SINGLE] Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle the pairing logic. When you pop an element from the stack, how does the value you retrieve relate to the current character `ch` in terms of which one is the opening and which is the closing bracket?"
+        ]
+      },
+      {
+        "id": "S13",
+        "problem_id": "valid-parentheses",
+        "gold": "algorithmic_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 8,
+        "correct": true,
+        "tests": "4/6",
+        "latency_ms": 823.8,
+        "llm_latency_ms_sum": 792.2,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 31.6,
+          "single": 792.2
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 503,
+        "completion_tokens": 84,
+        "total_tokens": 587,
+        "feedback": "Your use of a dictionary to map closing to opening brackets is a clean and efficient way to handle the pairing logic. When you encounter a closing bracket, are you correctly removing the corresponding opening bracket from the stack to maintain the invariant that the stack only holds unmatched openers?",
+        "agent_logs": [
+          "[TESTS] 4/6 passed (test_failure)",
+          "[SINGLE] Your use of a dictionary to map closing to opening brackets is a clean and efficient way to handle the pairing logic. When you encounter a closing bracket, are you correctly removing the corresponding opening bracket from the stack to maintain the invariant that the stack only holds unmatched openers?"
+        ]
+      },
+      {
+        "id": "S14",
+        "problem_id": "valid-parentheses",
+        "gold": "loop_boundary_error",
+        "pred": "loop_boundary_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 4,
+        "correct": true,
+        "tests": "3/6",
+        "latency_ms": 723.8,
+        "llm_latency_ms_sum": 682.2,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 41.6,
+          "single": 682.2
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 533,
+        "completion_tokens": 75,
+        "total_tokens": 608,
+        "feedback": "Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle matching. Why does your loop iterate only up to `len(s) - 1` instead of processing every character in the string?",
+        "agent_logs": [
+          "[TESTS] 3/6 passed (test_failure)",
+          "[SINGLE] Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle matching. Why does your loop iterate only up to `len(s) - 1` instead of processing every character in the string?"
+        ]
+      },
+      {
+        "id": "S15",
+        "problem_id": "valid-parentheses",
+        "gold": "loop_boundary_error",
+        "pred": "loop_boundary_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 5,
+        "correct": true,
+        "tests": "3/6",
+        "latency_ms": 865.6,
+        "llm_latency_ms_sum": 833.7,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 31.9,
+          "single": 833.7
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 532,
+        "completion_tokens": 85,
+        "total_tokens": 617,
+        "feedback": "Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle matching. Why does your loop start at index 1 instead of 0, and how does that affect the processing of the very first character in strings like '()' or ']'?",
+        "agent_logs": [
+          "[TESTS] 3/6 passed (test_failure)",
+          "[SINGLE] Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle matching. Why does your loop start at index 1 instead of 0, and how does that affect the processing of the very first character in strings like '()' or ']'?"
+        ]
+      },
+      {
+        "id": "S16",
+        "problem_id": "valid-parentheses",
+        "gold": "complexity_analysis_error",
+        "pred": "complexity_analysis_error",
+        "confidence": 0.83,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 2,
+        "correct": true,
+        "tests": "6/6",
+        "latency_ms": 1114.8,
+        "llm_latency_ms_sum": 1083.6,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 31.1,
+          "single": 1083.7
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 441,
+        "completion_tokens": 75,
+        "total_tokens": 516,
+        "feedback": "Your solution correctly identifies valid parentheses by iteratively removing matching pairs until no more exist. However, consider how the repeated string replacement and scanning operations affect the time complexity for very long inputs compared to a single-pass stack-based approach.",
+        "agent_logs": [
+          "[TESTS] 6/6 passed (all_tests_passed)",
+          "[SINGLE] Your solution correctly identifies valid parentheses by iteratively removing matching pairs until no more exist. However, consider how the repeated string replacement and scanning operations affect the time complexity for very long inputs compared to a single-pass stack-based approach."
+        ]
+      },
+      {
+        "id": "S17",
+        "problem_id": "valid-parentheses",
+        "gold": "initialization_error",
+        "pred": "initialization_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 2,
+        "correct": true,
+        "tests": "3/6",
+        "latency_ms": 764.0,
+        "llm_latency_ms_sum": 731.0,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 32.9,
+          "single": 731.1
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 517,
+        "completion_tokens": 71,
+        "total_tokens": 588,
+        "feedback": "Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle matching. Why does initializing the stack with a sentinel value like '#' cause the final check to fail for valid inputs?",
+        "agent_logs": [
+          "[TESTS] 3/6 passed (test_failure)",
+          "[SINGLE] Your use of a dictionary to map closing to opening brackets is an efficient and clean way to handle matching. Why does initializing the stack with a sentinel value like '#' cause the final check to fail for valid inputs?"
+        ]
+      },
+      {
+        "id": "S18",
+        "problem_id": "valid-parentheses",
+        "gold": "other_unspecified",
+        "pred": "other_unspecified",
+        "confidence": 1.0,
+        "model_confidence": 1.0,
+        "confidence_band": "high",
+        "evidence_line": 6,
+        "correct": true,
+        "tests": "0/6",
+        "latency_ms": 1005.8,
+        "llm_latency_ms_sum": 962.3,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 43.5,
+          "single": 962.3
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 484,
+        "completion_tokens": 69,
+        "total_tokens": 553,
+        "feedback": "Your algorithmic approach using a stack and a mapping dictionary is logically sound and efficient. Can you identify the specific syntactic element missing from the `for` loop declaration that is causing the parser to fail?",
+        "agent_logs": [
+          "[TESTS] 0/6 passed (syntax_error)",
+          "[SINGLE] Your algorithmic approach using a stack and a mapping dictionary is logically sound and efficient. Can you identify the specific syntactic element missing from the `for` loop declaration that is causing the parser to fail?"
+        ]
+      },
+      {
+        "id": "S19",
+        "problem_id": "min-stack",
+        "gold": "complexity_analysis_error",
+        "pred": "complexity_analysis_error",
+        "confidence": 0.83,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 11,
+        "correct": true,
+        "tests": "4/4",
+        "latency_ms": 737.7,
+        "llm_latency_ms_sum": 702.7,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 35.0,
+          "single": 702.7
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 475,
+        "completion_tokens": 73,
+        "total_tokens": 548,
+        "feedback": "Your implementation correctly handles all standard stack operations and returns the right minimum value for the given tests. How would the performance of your getMin method change if the stack contained one million elements instead of just a few?",
+        "agent_logs": [
+          "[TESTS] 4/4 passed (all_tests_passed)",
+          "[SINGLE] Your implementation correctly handles all standard stack operations and returns the right minimum value for the given tests. How would the performance of your getMin method change if the stack contained one million elements instead of just a few?"
+        ]
+      },
+      {
+        "id": "S20",
+        "problem_id": "min-stack",
+        "gold": "indexing_error",
+        "pred": "indexing_error",
+        "confidence": 0.68,
+        "model_confidence": 0.95,
+        "confidence_band": "moderate",
+        "evidence_line": 1,
+        "correct": true,
+        "tests": "2/4",
+        "latency_ms": 719.9,
+        "llm_latency_ms_sum": 677.6,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 42.3,
+          "single": 677.6
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 699,
+        "completion_tokens": 68,
+        "total_tokens": 767,
+        "feedback": "Your push and pop logic correctly maintains the auxiliary stack to track minimums efficiently. When retrieving the current minimum, why are you accessing the first element of the list instead of the last one?",
+        "agent_logs": [
+          "[TESTS] 2/4 passed (test_failure)",
+          "[SINGLE] Your push and pop logic correctly maintains the auxiliary stack to track minimums efficiently. When retrieving the current minimum, why are you accessing the first element of the list instead of the last one?"
+        ]
+      },
+      {
+        "id": "S21",
+        "problem_id": "min-stack",
+        "gold": "loop_boundary_error",
+        "pred": "loop_boundary_error",
+        "confidence": 0.68,
+        "model_confidence": 0.95,
+        "confidence_band": "moderate",
+        "evidence_line": 1,
+        "correct": true,
+        "tests": "2/4",
+        "latency_ms": 594.7,
+        "llm_latency_ms_sum": 558.4,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 36.3,
+          "single": 558.4
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 692,
+        "completion_tokens": 63,
+        "total_tokens": 755,
+        "feedback": "Your implementation correctly maintains the stack structure for push, pop, and top operations. Why does your loop in getMin stop before checking the last element of the stack?",
+        "agent_logs": [
+          "[TESTS] 2/4 passed (test_failure)",
+          "[SINGLE] Your implementation correctly maintains the stack structure for push, pop, and top operations. Why does your loop in getMin stop before checking the last element of the stack?"
+        ]
+      },
+      {
+        "id": "S22",
+        "problem_id": "min-stack",
+        "gold": "loop_boundary_error",
+        "pred": "loop_boundary_error",
+        "confidence": 0.68,
+        "model_confidence": 0.95,
+        "confidence_band": "moderate",
+        "evidence_line": 1,
+        "correct": true,
+        "tests": "1/4",
+        "latency_ms": 787.7,
+        "llm_latency_ms_sum": 755.3,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 32.4,
+          "single": 755.3
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 761,
+        "completion_tokens": 88,
+        "total_tokens": 849,
+        "feedback": "Your implementation correctly handles the basic stack operations like push, pop, and top. Why does your loop in getMin start at index 1 instead of 0, and how does that affect the minimum value when the smallest element is at the bottom of the stack?",
+        "agent_logs": [
+          "[TESTS] 1/4 passed (test_failure)",
+          "[SINGLE] Your implementation correctly handles the basic stack operations like push, pop, and top. Why does your loop in getMin start at index 1 instead of 0, and how does that affect the minimum value when the smallest element is at the bottom of the stack?"
+        ]
+      },
+      {
+        "id": "S23",
+        "problem_id": "min-stack",
+        "gold": "conditional_logic_error",
+        "pred": "conditional_logic_error",
+        "confidence": 0.68,
+        "model_confidence": 0.95,
+        "confidence_band": "moderate",
+        "evidence_line": 1,
+        "correct": true,
+        "tests": "3/4",
+        "latency_ms": 718.5,
+        "llm_latency_ms_sum": 685.4,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 33.1,
+          "single": 685.4
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 603,
+        "completion_tokens": 79,
+        "total_tokens": 682,
+        "feedback": "Your approach of maintaining a separate stack for minimums is a solid strategy for tracking the current minimum efficiently. What happens to the `mins` stack when you pop a value that is equal to the current minimum, rather than strictly less than it?",
+        "agent_logs": [
+          "[TESTS] 3/4 passed (test_failure)",
+          "[SINGLE] Your approach of maintaining a separate stack for minimums is a solid strategy for tracking the current minimum efficiently. What happens to the `mins` stack when you pop a value that is equal to the current minimum, rather than strictly less than it?"
+        ]
+      },
+      {
+        "id": "S24",
+        "problem_id": "min-stack",
+        "gold": "conditional_logic_error",
+        "pred": "conditional_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 12,
+        "correct": true,
+        "tests": "1/4",
+        "latency_ms": 837.6,
+        "llm_latency_ms_sum": 804.5,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 33.1,
+          "single": 804.5
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 724,
+        "completion_tokens": 91,
+        "total_tokens": 815,
+        "feedback": "Your approach of maintaining a separate stack for minimums is a solid strategy for achieving O(1) getMin operations. However, consider what happens in the pop method when the value being removed from the main stack is not the current minimum: does the condition correctly determine when to remove from the mins stack?",
+        "agent_logs": [
+          "[TESTS] 1/4 passed (test_failure)",
+          "[SINGLE] Your approach of maintaining a separate stack for minimums is a solid strategy for achieving O(1) getMin operations. However, consider what happens in the pop method when the value being removed from the main stack is not the current minimum: does the condition correctly determine when to remove from the mins stack?"
+        ]
+      },
+      {
+        "id": "S25",
+        "problem_id": "min-stack",
+        "gold": "algorithmic_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 11,
+        "correct": true,
+        "tests": "2/4",
+        "latency_ms": 838.3,
+        "llm_latency_ms_sum": 807.3,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 31.0,
+          "single": 807.3
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 681,
+        "completion_tokens": 71,
+        "total_tokens": 752,
+        "feedback": "Your push operation correctly maintains the auxiliary stack to track the minimum values efficiently. What happens to the state of your minimum tracking stack when you remove an element from the main stack that was previously the minimum?",
+        "agent_logs": [
+          "[TESTS] 2/4 passed (test_failure)",
+          "[SINGLE] Your push operation correctly maintains the auxiliary stack to track the minimum values efficiently. What happens to the state of your minimum tracking stack when you remove an element from the main stack that was previously the minimum?"
+        ]
+      },
+      {
+        "id": "S26",
+        "problem_id": "min-stack",
+        "gold": "algorithmic_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 8,
+        "correct": true,
+        "tests": "2/4",
+        "latency_ms": 893.7,
+        "llm_latency_ms_sum": 861.0,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 32.7,
+          "single": 861.0
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 675,
+        "completion_tokens": 83,
+        "total_tokens": 758,
+        "feedback": "You correctly identified the need for a separate auxiliary stack to track minimums, which is a solid structural approach. However, consider how the state of the minimum stack should change when a new value is pushed that is larger than the current minimum.",
+        "agent_logs": [
+          "[TESTS] 2/4 passed (test_failure)",
+          "[SINGLE] You correctly identified the need for a separate auxiliary stack to track minimums, which is a solid structural approach. However, consider how the state of the minimum stack should change when a new value is pushed that is larger than the current minimum."
+        ]
+      },
+      {
+        "id": "S27",
+        "problem_id": "min-stack",
+        "gold": "initialization_error",
+        "pred": "initialization_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 4,
+        "correct": true,
+        "tests": "2/4",
+        "latency_ms": 864.2,
+        "llm_latency_ms_sum": 833.5,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 30.7,
+          "single": 833.5
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 683,
+        "completion_tokens": 71,
+        "total_tokens": 754,
+        "feedback": "Your auxiliary stack logic for tracking the minimum during push and pop operations is structurally sound. What initial value should the minimum tracker hold before any elements are pushed to ensure it doesn't incorrectly report a default zero?",
+        "agent_logs": [
+          "[TESTS] 2/4 passed (test_failure)",
+          "[SINGLE] Your auxiliary stack logic for tracking the minimum during push and pop operations is structurally sound. What initial value should the minimum tracker hold before any elements are pushed to ensure it doesn't incorrectly report a default zero?"
+        ]
+      },
+      {
+        "id": "S28",
+        "problem_id": "min-stack",
+        "gold": "initialization_error",
+        "pred": "initialization_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 2,
+        "correct": true,
+        "tests": "1/4",
+        "latency_ms": 790.6,
+        "llm_latency_ms_sum": 763.5,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 27.1,
+          "single": 763.5
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 761,
+        "completion_tokens": 84,
+        "total_tokens": 845,
+        "feedback": "Your logic for maintaining the minimum stack during push and pop operations is sound and correctly handles the comparison conditions. Why does the `getMin` method return -2 when the stack is empty, and how does the scope of your list definitions affect the state across different test cases?",
+        "agent_logs": [
+          "[TESTS] 1/4 passed (test_failure)",
+          "[SINGLE] Your logic for maintaining the minimum stack during push and pop operations is sound and correctly handles the comparison conditions. Why does the `getMin` method return -2 when the stack is empty, and how does the scope of your list definitions affect the state across different test cases?"
+        ]
+      },
+      {
+        "id": "S29",
+        "problem_id": "min-stack",
+        "gold": "other_unspecified",
+        "pred": "other_unspecified",
+        "confidence": 0.68,
+        "model_confidence": 0.95,
+        "confidence_band": "moderate",
+        "evidence_line": 1,
+        "correct": true,
+        "tests": "0/4",
+        "latency_ms": 743.3,
+        "llm_latency_ms_sum": 702.9,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 40.4,
+          "single": 702.9
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 722,
+        "completion_tokens": 67,
+        "total_tokens": 789,
+        "feedback": "Your auxiliary stack logic for tracking minimums is correctly implemented to handle duplicates and pops. Why does the method name in your code differ from the specific method name required by the test harness?",
+        "agent_logs": [
+          "[TESTS] 0/4 passed (test_failure)",
+          "[SINGLE] Your auxiliary stack logic for tracking minimums is correctly implemented to handle duplicates and pops. Why does the method name in your code differ from the specific method name required by the test harness?"
+        ]
+      },
+      {
+        "id": "S30",
+        "problem_id": "min-stack",
+        "gold": "other_unspecified",
+        "pred": "other_unspecified",
+        "confidence": 0.68,
+        "model_confidence": 0.95,
+        "confidence_band": "moderate",
+        "evidence_line": 1,
+        "correct": true,
+        "tests": "0/4",
+        "latency_ms": 721.5,
+        "llm_latency_ms_sum": 688.1,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 33.4,
+          "single": 688.1
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 726,
+        "completion_tokens": 73,
+        "total_tokens": 799,
+        "feedback": "Your approach of maintaining a separate stack for minimums is a solid strategy for tracking the current minimum efficiently. Why does the `push` method signature fail to accept the `val` argument when the test harness calls it?",
+        "agent_logs": [
+          "[TESTS] 0/4 passed (test_failure)",
+          "[SINGLE] Your approach of maintaining a separate stack for minimums is a solid strategy for tracking the current minimum efficiently. Why does the `push` method signature fail to accept the `val` argument when the test harness calls it?"
+        ]
+      },
+      {
+        "id": "S31",
+        "problem_id": "daily-temperatures",
+        "gold": "loop_boundary_error",
+        "pred": "loop_boundary_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 5,
+        "correct": true,
+        "tests": "2/6",
+        "latency_ms": 782.0,
+        "llm_latency_ms_sum": 754.8,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 27.2,
+          "single": 754.8
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 668,
+        "completion_tokens": 79,
+        "total_tokens": 747,
+        "feedback": "Your nested loop structure correctly identifies the need to compare future temperatures against the current one. Why does starting the inner loop at `i + 2` cause you to miss the immediate next day, which is often the first candidate for a higher temperature?",
+        "agent_logs": [
+          "[TESTS] 2/6 passed (test_failure)",
+          "[SINGLE] Your nested loop structure correctly identifies the need to compare future temperatures against the current one. Why does starting the inner loop at `i + 2` cause you to miss the immediate next day, which is often the first candidate for a higher temperature?"
+        ]
+      },
+      {
+        "id": "S32",
+        "problem_id": "daily-temperatures",
+        "gold": "conditional_logic_error",
+        "pred": "conditional_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 5,
+        "correct": true,
+        "tests": "1/6",
+        "latency_ms": 750.6,
+        "llm_latency_ms_sum": 711.6,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 39.0,
+          "single": 711.6
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 674,
+        "completion_tokens": 80,
+        "total_tokens": 754,
+        "feedback": "Your use of a monotonic stack to track indices is a strong structural choice for this problem. Can you examine the comparison operator in your while loop and determine if it correctly identifies when a future temperature is strictly warmer than the one at the stack's top?",
+        "agent_logs": [
+          "[TESTS] 1/6 passed (test_failure)",
+          "[SINGLE] Your use of a monotonic stack to track indices is a strong structural choice for this problem. Can you examine the comparison operator in your while loop and determine if it correctly identifies when a future temperature is strictly warmer than the one at the stack's top?"
+        ]
+      },
+      {
+        "id": "S33",
+        "problem_id": "daily-temperatures",
+        "gold": "initialization_error",
+        "pred": "initialization_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 3,
+        "correct": true,
+        "tests": "0/6",
+        "latency_ms": 973.3,
+        "llm_latency_ms_sum": 946.4,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 26.9,
+          "single": 946.4
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 672,
+        "completion_tokens": 72,
+        "total_tokens": 744,
+        "feedback": "Your use of a monotonic stack to track indices is a strong approach for this problem. Why does your result array have a length of n-1 instead of n, and how does that affect the last element?",
+        "agent_logs": [
+          "[TESTS] 0/6 passed (test_failure)",
+          "[SINGLE] Your use of a monotonic stack to track indices is a strong approach for this problem. Why does your result array have a length of n-1 instead of n, and how does that affect the last element?"
+        ]
+      },
+      {
+        "id": "S34",
+        "problem_id": "daily-temperatures",
+        "gold": "indexing_error",
+        "pred": "complexity_analysis_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 4,
+        "correct": false,
+        "tests": "2/6",
+        "latency_ms": 787.8,
+        "llm_latency_ms_sum": 756.9,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 30.9,
+          "single": 756.9
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 666,
+        "completion_tokens": 88,
+        "total_tokens": 754,
+        "feedback": "Your nested loop approach correctly identifies the next warmer day for small inputs, demonstrating a solid understanding of the problem's core logic. However, consider how the time complexity scales with the input size: is there a more efficient data structure that could help you avoid checking every subsequent element for each day?",
+        "agent_logs": [
+          "[TESTS] 2/6 passed (test_failure)",
+          "[SINGLE] Your nested loop approach correctly identifies the next warmer day for small inputs, demonstrating a solid understanding of the problem's core logic. However, consider how the time complexity scales with the input size: is there a more efficient data structure that could help you avoid checking every subsequent element for each day?"
+        ]
+      },
+      {
+        "id": "S35",
+        "problem_id": "daily-temperatures",
+        "gold": "indexing_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 6,
+        "correct": false,
+        "tests": "3/6",
+        "latency_ms": 797.4,
+        "llm_latency_ms_sum": 761.5,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 35.9,
+          "single": 761.5
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 650,
+        "completion_tokens": 91,
+        "total_tokens": 741,
+        "feedback": "Your use of a monotonic stack to track indices is a strong structural choice for this problem. Why does the condition `t > stack[-1]` fail to correctly identify the next warmer day when temperatures are equal or when the stack contains indices of days that are not strictly colder than the current day?",
+        "agent_logs": [
+          "[TESTS] 3/6 passed (test_failure)",
+          "[SINGLE] Your use of a monotonic stack to track indices is a strong structural choice for this problem. Why does the condition `t > stack[-1]` fail to correctly identify the next warmer day when temperatures are equal or when the stack contains indices of days that are not strictly colder than the current day?"
+        ]
+      },
+      {
+        "id": "S36",
+        "problem_id": "daily-temperatures",
+        "gold": "algorithmic_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 7,
+        "correct": true,
+        "tests": "2/6",
+        "latency_ms": 749.3,
+        "llm_latency_ms_sum": 713.1,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 36.2,
+          "single": 713.1
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 668,
+        "completion_tokens": 77,
+        "total_tokens": 745,
+        "feedback": "Your use of a monotonic stack to track indices is a strong structural choice for this problem. Have you considered what happens to the current temperature index after the while loop finishes, and is it being added to the stack for future comparisons?",
+        "agent_logs": [
+          "[TESTS] 2/6 passed (test_failure)",
+          "[SINGLE] Your use of a monotonic stack to track indices is a strong structural choice for this problem. Have you considered what happens to the current temperature index after the while loop finishes, and is it being added to the stack for future comparisons?"
+        ]
+      },
+      {
+        "id": "S37",
+        "problem_id": "daily-temperatures",
+        "gold": "algorithmic_logic_error",
+        "pred": "loop_boundary_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 5,
+        "correct": false,
+        "tests": "1/6",
+        "latency_ms": 1157.9,
+        "llm_latency_ms_sum": 1131.7,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 26.2,
+          "single": 1131.7
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 672,
+        "completion_tokens": 88,
+        "total_tokens": 760,
+        "feedback": "Your nested loop structure correctly identifies the need to compare the current day with previous days to find a warmer temperature. However, since you are looking for a future warmer day, why does your inner loop iterate backwards from `i - 1` instead of forwards from `i + 1`?",
+        "agent_logs": [
+          "[TESTS] 1/6 passed (test_failure)",
+          "[SINGLE] Your nested loop structure correctly identifies the need to compare the current day with previous days to find a warmer temperature. However, since you are looking for a future warmer day, why does your inner loop iterate backwards from `i - 1` instead of forwards from `i + 1`?"
+        ]
+      },
+      {
+        "id": "S38",
+        "problem_id": "daily-temperatures",
+        "gold": "complexity_analysis_error",
+        "pred": "complexity_analysis_error",
+        "confidence": 0.83,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 4,
+        "correct": true,
+        "tests": "6/6",
+        "latency_ms": 864.0,
+        "llm_latency_ms_sum": 837.1,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 26.9,
+          "single": 837.1
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 472,
+        "completion_tokens": 95,
+        "total_tokens": 567,
+        "feedback": "Your solution correctly identifies the next warmer day for every temperature, ensuring all test cases pass. However, consider how the nested loop structure scales: if the input size doubles, how does the total number of comparisons change, and is there a more efficient way to track future temperatures without re-scanning the entire list for each element?",
+        "agent_logs": [
+          "[TESTS] 6/6 passed (all_tests_passed)",
+          "[SINGLE] Your solution correctly identifies the next warmer day for every temperature, ensuring all test cases pass. However, consider how the nested loop structure scales: if the input size doubles, how does the total number of comparisons change, and is there a more efficient way to track future temperatures without re-scanning the entire list for each element?"
+        ]
+      },
+      {
+        "id": "S39",
+        "problem_id": "daily-temperatures",
+        "gold": "complexity_analysis_error",
+        "pred": "complexity_analysis_error",
+        "confidence": 0.83,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 4,
+        "correct": true,
+        "tests": "6/6",
+        "latency_ms": 924.2,
+        "llm_latency_ms_sum": 896.9,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 27.3,
+          "single": 896.9
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 476,
+        "completion_tokens": 83,
+        "total_tokens": 559,
+        "feedback": "Your solution correctly identifies the next warmer day for every temperature, ensuring accurate results across all test cases. How might the time complexity change if you replaced the inner list comprehension with a data structure that allows you to skip over temperatures that are already colder than the current one?",
+        "agent_logs": [
+          "[TESTS] 6/6 passed (all_tests_passed)",
+          "[SINGLE] Your solution correctly identifies the next warmer day for every temperature, ensuring accurate results across all test cases. How might the time complexity change if you replaced the inner list comprehension with a data structure that allows you to skip over temperatures that are already colder than the current one?"
+        ]
+      },
+      {
+        "id": "S40",
+        "problem_id": "daily-temperatures",
+        "gold": "other_unspecified",
+        "pred": "other_unspecified",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 1,
+        "correct": true,
+        "tests": "0/6",
+        "latency_ms": 711.3,
+        "llm_latency_ms_sum": 661.7,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 49.6,
+          "single": 661.7
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 628,
+        "completion_tokens": 67,
+        "total_tokens": 695,
+        "feedback": "Your use of a monotonic stack to track indices is a strong algorithmic choice for this problem. Why does the function return `None` instead of the `ans` list you constructed?",
+        "agent_logs": [
+          "[TESTS] 0/6 passed (test_failure)",
+          "[SINGLE] Your use of a monotonic stack to track indices is a strong algorithmic choice for this problem. Why does the function return `None` instead of the `ans` list you constructed?"
+        ]
+      },
+      {
+        "id": "S41",
+        "problem_id": "daily-temperatures",
+        "gold": "other_unspecified",
+        "pred": "other_unspecified",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 6,
+        "correct": true,
+        "tests": "2/6",
+        "latency_ms": 773.1,
+        "llm_latency_ms_sum": 746.7,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 26.3,
+          "single": 746.8
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 608,
+        "completion_tokens": 69,
+        "total_tokens": 677,
+        "feedback": "Your use of a monotonic stack to track indices is a strong approach for this problem. Why does the variable name used to store the result differ from the one initialized at the start of the function?",
+        "agent_logs": [
+          "[TESTS] 2/6 passed (test_failure)",
+          "[SINGLE] Your use of a monotonic stack to track indices is a strong approach for this problem. Why does the variable name used to store the result differ from the one initialized at the start of the function?"
+        ]
+      },
+      {
+        "id": "S42",
+        "problem_id": "evaluate-rpn",
+        "gold": "algorithmic_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 12,
+        "correct": true,
+        "tests": "4/6",
+        "latency_ms": 730.0,
+        "llm_latency_ms_sum": 695.1,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 34.9,
+          "single": 695.1
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 589,
+        "completion_tokens": 74,
+        "total_tokens": 663,
+        "feedback": "Your stack-based approach correctly handles the order of operations for standard positive integers. How does Python's floor division operator behave when the numerator is negative, and does that match the problem's requirement for truncation toward zero?",
+        "agent_logs": [
+          "[TESTS] 4/6 passed (test_failure)",
+          "[SINGLE] Your stack-based approach correctly handles the order of operations for standard positive integers. How does Python's floor division operator behave when the numerator is negative, and does that match the problem's requirement for truncation toward zero?"
+        ]
+      },
+      {
+        "id": "S43",
+        "problem_id": "evaluate-rpn",
+        "gold": "loop_boundary_error",
+        "pred": "loop_boundary_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 3,
+        "correct": true,
+        "tests": "0/6",
+        "latency_ms": 803.5,
+        "llm_latency_ms_sum": 775.3,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 28.2,
+          "single": 775.3
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 649,
+        "completion_tokens": 71,
+        "total_tokens": 720,
+        "feedback": "Your stack-based approach correctly identifies operators and operands, showing a solid grasp of the RPN evaluation structure. Why does your loop stop one element short of the end, and how does that affect the final calculation?",
+        "agent_logs": [
+          "[TESTS] 0/6 passed (test_failure)",
+          "[SINGLE] Your stack-based approach correctly identifies operators and operands, showing a solid grasp of the RPN evaluation structure. Why does your loop stop one element short of the end, and how does that affect the final calculation?"
+        ]
+      },
+      {
+        "id": "S44",
+        "problem_id": "evaluate-rpn",
+        "gold": "indexing_error",
+        "pred": "indexing_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 5,
+        "correct": true,
+        "tests": "5/6",
+        "latency_ms": 806.5,
+        "llm_latency_ms_sum": 775.7,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 30.7,
+          "single": 775.8
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 545,
+        "completion_tokens": 83,
+        "total_tokens": 628,
+        "feedback": "Your approach to using a stack for RPN evaluation is structurally sound and handles the basic flow well. Why does using `pop(0)` to retrieve the first operand cause the stack to shift unexpectedly, and how does that affect the order of operations for subsequent tokens?",
+        "agent_logs": [
+          "[TESTS] 5/6 passed (test_failure)",
+          "[SINGLE] Your approach to using a stack for RPN evaluation is structurally sound and handles the basic flow well. Why does using `pop(0)` to retrieve the first operand cause the stack to shift unexpectedly, and how does that affect the order of operations for subsequent tokens?"
+        ]
+      },
+      {
+        "id": "S45",
+        "problem_id": "evaluate-rpn",
+        "gold": "indexing_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 5,
+        "correct": false,
+        "tests": "3/6",
+        "latency_ms": 800.1,
+        "llm_latency_ms_sum": 773.7,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 26.3,
+          "single": 773.8
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 656,
+        "completion_tokens": 65,
+        "total_tokens": 721,
+        "feedback": "Your approach correctly identifies operators and maintains a stack for intermediate results. Why are you accessing the raw input tokens at fixed indices instead of retrieving the most recent values from your stack?",
+        "agent_logs": [
+          "[TESTS] 3/6 passed (test_failure)",
+          "[SINGLE] Your approach correctly identifies operators and maintains a stack for intermediate results. Why are you accessing the raw input tokens at fixed indices instead of retrieving the most recent values from your stack?"
+        ]
+      },
+      {
+        "id": "S46",
+        "problem_id": "evaluate-rpn",
+        "gold": "conditional_logic_error",
+        "pred": "conditional_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 5,
+        "correct": true,
+        "tests": "4/6",
+        "latency_ms": 756.5,
+        "llm_latency_ms_sum": 724.2,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 32.3,
+          "single": 724.2
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 581,
+        "completion_tokens": 63,
+        "total_tokens": 644,
+        "feedback": "Your stack-based approach correctly handles the core arithmetic operations for positive integers. How does your current condition for identifying numbers behave when it encounters a negative integer like '-7'?",
+        "agent_logs": [
+          "[TESTS] 4/6 passed (test_failure)",
+          "[SINGLE] Your stack-based approach correctly handles the core arithmetic operations for positive integers. How does your current condition for identifying numbers behave when it encounters a negative integer like '-7'?"
+        ]
+      },
+      {
+        "id": "S47",
+        "problem_id": "evaluate-rpn",
+        "gold": "conditional_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 12,
+        "correct": false,
+        "tests": "4/6",
+        "latency_ms": 781.3,
+        "llm_latency_ms_sum": 745.0,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 36.2,
+          "single": 745.1
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 601,
+        "completion_tokens": 63,
+        "total_tokens": 664,
+        "feedback": "Your stack-based approach correctly handles the order of operations for most cases. How does the sign of the operands affect the direction of truncation when performing integer division?",
+        "agent_logs": [
+          "[TESTS] 4/6 passed (test_failure)",
+          "[SINGLE] Your stack-based approach correctly handles the order of operations for most cases. How does the sign of the operands affect the direction of truncation when performing integer division?"
+        ]
+      },
+      {
+        "id": "S48",
+        "problem_id": "evaluate-rpn",
+        "gold": "complexity_analysis_error",
+        "pred": "complexity_analysis_error",
+        "confidence": 0.83,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 12,
+        "correct": true,
+        "tests": "6/6",
+        "latency_ms": 705.6,
+        "llm_latency_ms_sum": 672.4,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 33.1,
+          "single": 672.5
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 527,
+        "completion_tokens": 72,
+        "total_tokens": 599,
+        "feedback": "Your implementation correctly handles the order of operations and integer division truncation for all test cases. How could you optimize the stack manipulation to avoid creating new list objects on every operation, thereby improving the time complexity?",
+        "agent_logs": [
+          "[TESTS] 6/6 passed (all_tests_passed)",
+          "[SINGLE] Your implementation correctly handles the order of operations and integer division truncation for all test cases. How could you optimize the stack manipulation to avoid creating new list objects on every operation, thereby improving the time complexity?"
+        ]
+      },
+      {
+        "id": "S49",
+        "problem_id": "evaluate-rpn",
+        "gold": "initialization_error",
+        "pred": "conditional_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 2,
+        "correct": false,
+        "tests": "5/6",
+        "latency_ms": 813.3,
+        "llm_latency_ms_sum": 784.2,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 29.1,
+          "single": 784.2
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 549,
+        "completion_tokens": 69,
+        "total_tokens": 618,
+        "feedback": "Your implementation correctly handles the standard RPN evaluation logic for multi-token expressions. Why does your initial length check return 0 instead of handling the valid single-token case where the stack contains the final result?",
+        "agent_logs": [
+          "[TESTS] 5/6 passed (test_failure)",
+          "[SINGLE] Your implementation correctly handles the standard RPN evaluation logic for multi-token expressions. Why does your initial length check return 0 instead of handling the valid single-token case where the stack contains the final result?"
+        ]
+      },
+      {
+        "id": "S50",
+        "problem_id": "evaluate-rpn",
+        "gold": "other_unspecified",
+        "pred": "other_unspecified",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 1,
+        "correct": true,
+        "tests": "0/6",
+        "latency_ms": 826.6,
+        "llm_latency_ms_sum": 793.5,
+        "rate_limit_wait_ms": 6000.0,
+        "agent_timings_ms": {
+          "tests": 33.0,
+          "single": 793.6
+        },
+        "llm_calls": 1,
+        "prompt_tokens": 641,
+        "completion_tokens": 89,
+        "total_tokens": 730,
+        "feedback": "Your implementation of the stack-based evaluation logic is structurally sound and handles operator precedence correctly. However, the test failures indicate that the function name `evalRPN` does not match the expected identifier `eval_rpn`; how does the naming convention of your function align with the problem's specific requirements?",
+        "agent_logs": [
+          "[TESTS] 0/6 passed (test_failure)",
+          "[SINGLE] Your implementation of the stack-based evaluation logic is structurally sound and handles operator precedence correctly. However, the test failures indicate that the function name `evalRPN` does not match the expected identifier `eval_rpn`; how does the naming convention of your function align with the problem's specific requirements?"
+        ]
+      }
+    ],
+    "multi": [
+      {
+        "id": "S01",
+        "problem_id": "valid-parentheses",
+        "gold": "indexing_error",
+        "pred": "indexing_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 6,
+        "correct": true,
+        "tests": "5/6",
+        "latency_ms": 2867.8,
+        "llm_latency_ms_sum": 4148.0,
+        "rate_limit_wait_ms": 30000.0,
+        "agent_timings_ms": {
+          "tests": 27.2,
+          "critic": 709.5,
+          "defender": 1385.5,
+          "classifier": 1307.5,
+          "judge": 745.6
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 2016,
+        "completion_tokens": 546,
+        "total_tokens": 2562,
+        "feedback": "S1: The Defender correctly notes that the stack-based approach and dictionary lookups are structurally sound for all passing cases of balanced or mismatched nesting.\nS2: Before checking if a closing character matches the top of the stack, what specific condition must be verified to ensure an opening character is actually available to be popped?",
+        "agent_logs": [
+          "[TESTS] 5/6 passed (test_failure)",
+          "[CRITIC] The root cause is that the code accesses `stack[-1]` without first checking if `stack` is empty. When the input string is `']'`, the first character is a closing bracket, `ch in pairs` is `True`, but `stack` is still `[]` (empty). Attempting to access `stack[-1]` on an empty list raises an `IndexError`. The algorithm fails to handle the case where a closing bracket appears without a corresponding opening bracket already on the stack.",
+          "[DEFENDER] The student's solution correctly handles the five passing test cases by leveraging a standard stack-based approach that properly tracks nested structures.\n\n**Specific Successes:**\n1.  **Empty String (`\"\"`)**: The loop does not execute, `stack` remains empty, and `not stack` evaluates to `True`. This correctly identifies the empty string as valid.\n2.  **Simple Valid Pairs (`\"()\"`, `\"[]\"`, `\"{}\"`)**: The code correctly identifies closing brackets, checks that the top of the stack matches the corresponding opening bracket, and pops it. Since the stack becomes empty at the end, it returns `True`.\n3.  **Nested Valid Structures (`\"([])\"`, `\"{[()]}\"`)**: The stack correctly builds up the opening brackets in order. When a closing bracket is encountered, it matches the most recent opening bracket (LIFO order) and pops it. The final state of an empty stack confirms the nesting is balanced.\n4.  **Mismatched or Unbalanced Valid-Structure Tests**: For cases like `\"(]\"` or `\"([)]\"`, the code correctly returns `False` because `stack[-1]` does not equal `pairs[ch]` when the closing bracket is processed.\n\n**Why It Works for These Cases:**\nThe core logic of checking `stack[-1] != pairs[ch]` and popping only when there is a match is sound for all scenarios where the stack is guaranteed to be non-empty when a closing bracket is encountered. The use of a dictionary `pairs` for O(1) lookups and the final `return not stack` to ensure all opening brackets were closed are both structurally correct and efficient choices.",
+          "[JUDGE] S1: The Defender correctly notes that the stack-based approach and dictionary lookups are structurally sound for all passing cases of balanced or mismatched nesting.\nS2: Before checking if a closing character matches the top of the stack, what specific condition must be verified to ensure an opening character is actually available to be popped?"
+        ]
+      },
+      {
+        "id": "S02",
+        "problem_id": "valid-parentheses",
+        "gold": "conditional_logic_error",
+        "pred": "conditional_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 10,
+        "correct": true,
+        "tests": "3/6",
+        "latency_ms": 4390.8,
+        "llm_latency_ms_sum": 6453.9,
+        "rate_limit_wait_ms": 30000.0,
+        "agent_timings_ms": {
+          "tests": 29.7,
+          "critic": 1064.8,
+          "classifier": 2092.9,
+          "defender": 2537.1,
+          "judge": 759.2
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 2325,
+        "completion_tokens": 616,
+        "total_tokens": 2941,
+        "feedback": "S1: The code correctly leverages a stack to validate the nesting and sequential order of brackets, as evidenced by the successful handling of inputs like \"()\" and \"{[]}\".\nS2: Considering the algorithm processes characters sequentially, what specific condition must be true regarding the stack's final state to guarantee that no unmatched opening brackets remain?",
+        "agent_logs": [
+          "[TESTS] 3/6 passed (test_failure)",
+          "[CRITIC] No.\n\n**Failing Test Evidence:**\n- Test #3: input `'(]'` -> expected `False`, actual `True`\n- Test #4: input `'([)]'` -> expected `False`, actual `True`\n- Test #6: input `']'` -> expected `False`, actual `True`\n\n**Root Cause:**\nThe function unconditionally returns `True` at the end of the loop, regardless of the final state of the stack. It fails to verify that the stack is empty after processing all characters. Consequently, if the string contains unmatched opening brackets (e.g., `'([)'` leaves `['(', '[']` on the stack) or if the logic for mismatched closing brackets is flawed (as seen in the specific failure of `']'` returning `True` despite an empty stack check failing to trigger correctly or the return statement overriding it), the function incorrectly reports validity. Specifically, the return statement `return True` ignores whether any unmatched opening parentheses remain in the `stack` list.",
+          "[DEFENDER] The student's code correctly handles the three passing test cases by properly matching and removing valid pairs from the stack. Specifically:\n\n1.  **Test #1 (`\"()\"` -> `True`)**: The code correctly identifies `')'` as a closing bracket, checks that the top of the stack is `'('` (which matches), pops it, and leaves the stack empty.\n2.  **Test #2 (`\"()[]{}\"` -> `True`)**: The code sequentially processes each pair. For every closing bracket, it verifies the top of the stack contains the corresponding opening bracket, pops it, and continues. The stack ends up empty, which is the correct state for a valid string.\n3.  **Test #5 (`\"{[]}\"` -> `True`)**: The code correctly nests the brackets. It pushes `'{'`, then `'['`. When it sees `']'`, it sees `'['` on top, pops it. When it sees `'}'`, it sees `'{'` on top, pops it. The stack is empty, confirming the order is valid.\n\nThe student successfully implemented the core stack-based logic for matching *ordered* and *nested* parentheses. The `pairs` dictionary is correctly defined, and the condition `if stack and stack[-1] == pairs[ch]` correctly validates the most recent unmatched opening bracket before removing it. This shows a solid understanding of how to use a stack to track order and nesting depth for valid inputs.",
+          "[JUDGE] S1: The code correctly leverages a stack to validate the nesting and sequential order of brackets, as evidenced by the successful handling of inputs like \"()\" and \"{[]}\".\nS2: Considering the algorithm processes characters sequentially, what specific condition must be true regarding the stack's final state to guarantee that no unmatched opening brackets remain?"
+        ]
+      },
+      {
+        "id": "S03",
+        "problem_id": "valid-parentheses",
+        "gold": "algorithmic_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.99,
+        "model_confidence": 0.98,
+        "confidence_band": "high",
+        "evidence_line": 2,
+        "correct": true,
+        "tests": "4/6",
+        "latency_ms": 7219.2,
+        "llm_latency_ms_sum": 8837.4,
+        "rate_limit_wait_ms": 30000.0,
+        "agent_timings_ms": {
+          "tests": 34.4,
+          "critic": 1129.0,
+          "defender": 1652.8,
+          "classifier": 5312.8,
+          "judge": 743.0
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 2391,
+        "completion_tokens": 721,
+        "total_tokens": 3112,
+        "feedback": "S1: The implementation correctly identifies premature closing brackets by ensuring the depth never dips below zero, which explains the success on single-type and invalid-depth test cases.\nS2: When you encounter a closing bracket, how does the current logic determine whether it specifically matches the most recent opening bracket that is still on the stack?",
+        "agent_logs": [
+          "[TESTS] 4/6 passed (test_failure)",
+          "[CRITIC] The root cause is that the implementation replaces the required stack-based character matching with a single integer counter (`balance`), which tracks only the net nesting depth and ignores the specific type of each opening bracket.\n\n1. **Failing Test #3**: Input `'(]'`, expected `False`, actual `True`.\n   - The algorithm sees `'('` (increment `balance` to 1), then `']'` (decrement `balance` to 0). Since `balance` never goes negative and ends at 0, it returns `True`. It fails to verify that the closing bracket `']'` matches the most recent opening bracket `'('`.\n\n2. **Failing Test #4**: Input `'([)]'`, expected `False`, actual `True`.\n   - The algorithm sees `'('` (balance=1), `'['` (balance=2), `')'` (balance=1), `']'` (balance=0). It returns `True` because the final balance is 0. It fails to detect that `')'` does not match the most recent opening bracket `'['`.\n\n**Algorithmic Flaw**: The absence of a stack to store and match specific bracket pairs. The code uses a generic depth counter instead of verifying that each closing bracket corresponds to the most recently unmatched opening bracket of the same type.",
+          "[DEFENDER] The student's approach correctly handles cases where only a single type of parenthesis is used or where the overall nesting depth never dips below zero and ends at zero, but does so by tracking only the *quantity* of open brackets rather than the *type*.\n\n**Specific successes (4/6 tests):**\nThe code successfully passes tests involving inputs with only one bracket type (e.g., `\"()\"`, `\"{}\"`, `\"<>\"`) or properly nested sequences of the same type (e.g., `\"(( ))\"`). It correctly identifies invalid cases where a closing bracket appears when no opening bracket is present (e.g., `\")(\"` or `\"}{\"`), because the `balance` counter drops below zero, triggering the `return False` check.\n\n**Why it works for these cases:**\nFor inputs containing only one kind of bracket, the distinction between bracket types is irrelevant. The `balance` variable accurately tracks the net depth of nesting. The check `if balance < 0` correctly catches premature closing brackets, and the final `return balance == 0` ensures all opened brackets are closed. This logic is sound when type-matching is not a concern.\n\n**The missed edge case:**\nThe approach fails when multiple bracket types are mixed. Because the code treats all opening brackets identically (incrementing by 1) and all closing brackets identically (decrementing by 1), it cannot verify that a closing bracket matches the *most recent* opening bracket. This is why `\"(]\"` and `\"([)]\"` are incorrectly accepted: the balance stays at or above zero throughout, and ends at zero, masking the type mismatch.\n\n**Structural strengths:**\nThe function signature `def is",
+          "[JUDGE] S1: The implementation correctly identifies premature closing brackets by ensuring the depth never dips below zero, which explains the success on single-type and invalid-depth test cases.\nS2: When you encounter a closing bracket, how does the current logic determine whether it specifically matches the most recent opening bracket that is still on the stack?"
+        ]
+      },
+      {
+        "id": "S04",
+        "problem_id": "min-stack",
+        "gold": "complexity_analysis_error",
+        "pred": "complexity_analysis_error",
+        "confidence": 0.85,
+        "model_confidence": 1.0,
+        "confidence_band": "high",
+        "evidence_line": 15,
+        "correct": true,
+        "tests": "4/4",
+        "latency_ms": 2926.1,
+        "llm_latency_ms_sum": 4094.9,
+        "rate_limit_wait_ms": 30000.0,
+        "agent_timings_ms": {
+          "tests": 32.2,
+          "critic": 902.6,
+          "defender": 1201.1,
+          "classifier": 1273.6,
+          "judge": 717.7
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 1927,
+        "completion_tokens": 417,
+        "total_tokens": 2344,
+        "feedback": "S1: The implementation is functionally robust and correctly handles all four test cases, validating the state of the stack.\nS2: If you were to push 1,000,000 elements in ascending order and then call `getMin()`, which specific operation within that method would have to scan the entire collection, and how does that cost scale relative to the number of elements?",
+        "agent_logs": [
+          "[TESTS] 4/4 passed (all_tests_passed)",
+          "[CRITIC] The code passes all functional tests, but it is not optimal in time complexity.\n\n**Inefficiency:**\nThe `getMin` method iterates through the entire stack to find the minimum value, resulting in a time complexity of **O(n)** per call, where n is the number of elements in the stack.\n\nFor the \"Min Stack\" problem, the standard expectation is that `push`, `pop`, `top`, and `getMin` all operate in **O(1)** time complexity. An optimal implementation typically maintains a parallel stack (or a list of tuples) that tracks the minimum value at each depth, allowing `getMin` to return the current minimum in constant time without scanning the stack.\n\n**Space Complexity:**\nThe current implementation uses O(n) space, which is standard. An optimal O(1)-time solution also uses O(n) space in the worst case (to store the minimum history), so the space complexity is acceptable, but the time complexity of `getMin` is suboptimal.",
+          "[DEFENDER] The use of the built-in `min()` function in `getMin()` is a robust and correct choice for this implementation. By deriving the minimum directly from the current state of `self.items` rather than maintaining a separate auxiliary stack or variable, the code eliminates the risk of synchronization errors between the main stack and the min-tracking structure. This approach guarantees that `getMin()` always reflects the true minimum of the current stack state, which is why all four test cases passed successfully.",
+          "[JUDGE] S1: The implementation is functionally robust and correctly handles all four test cases, validating the state of the stack.\nS2: If you were to push 1,000,000 elements in ascending order and then call `getMin()`, which specific operation within that method would have to scan the entire collection, and how does that cost scale relative to the number of elements?"
+        ]
+      },
+      {
+        "id": "S05",
+        "problem_id": "min-stack",
+        "gold": "indexing_error",
+        "pred": "indexing_error",
+        "confidence": 0.99,
+        "model_confidence": 0.98,
+        "confidence_band": "high",
+        "evidence_line": 15,
+        "correct": true,
+        "tests": "3/4",
+        "latency_ms": 3691.2,
+        "llm_latency_ms_sum": 5023.3,
+        "rate_limit_wait_ms": 31000.0,
+        "agent_timings_ms": {
+          "tests": 33.5,
+          "critic": 1358.8,
+          "defender": 1365.7,
+          "classifier": 1396.7,
+          "judge": 902.2
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 2867,
+        "completion_tokens": 739,
+        "total_tokens": 3606,
+        "feedback": "S1: Your `getMin` and `pop` operations are correctly synchronized, as evidenced by the accurate minimum value returned before the stack modification.\nS2: When you conceptually model the stack as a list, which index represents the most recently added element that a `top` operation should access?",
+        "agent_logs": [
+          "[TESTS] 3/4 passed (test_failure)",
+          "[CRITIC] I'll identify the root cause of the test failure.\n\n## Analysis\n\n**Failed test:** Test #1\n- Input operations: `push(-2)`, `push(0)`, `push(-3)`, `getMin()`, `pop()`, `top()`, `getMin()`\n- Expected: `[None, None, None, None, -3, None, 0, -2]`\n- Actual: `[None, None, None, None, -3, None, -2, -2]`\n\nThe discrepancy is at the `top()` call: expected `0`, actual `-2`.\n\n## Root Cause\n\nThe `top()` method returns `self.items[0]` (the **first** element pushed) instead of `self.items[-1]` (the **last** element pushed, i.e., the top of the stack).\n\nAfter the sequence `push(-2)`, `push(0)`, `push(-3)`, the stack is `[-2, 0, -3]`. A `pop()` removes `-3`, leaving `[-2, 0]`. The top of the stack should be `0` (the most recently remaining element), but `self.items[0]` returns `-2` (the earliest element).\n\nThis is a fundamental indexing error: a stack's top is the last element (`[-1]`), not the first (`[0]`).",
+          "[DEFENDER] The student has correctly implemented the core logic for tracking the minimum value and managing the stack state for most operations.\n\n**What works correctly:**\n\n1.  **`push` and `getMin` logic:** The `push` method correctly appends the new value to the main stack and updates the `mins` stack with the current minimum (`min(val, self.mins[-1])`). This is why the first part of the failed test case works: after pushing `-2`, `0`, and `-3`, `getMin` correctly returns `-3`. The other three passing tests likely involve scenarios where `top` is not called after a `pop`, or where the stack state aligns with the flawed `top` implementation by chance (e.g., single element stacks or specific sequences where `items[0]` happens to be the top).\n\n2.  **`pop` logic:** The `pop` method correctly removes the top element from both `self.items` and `self.mins`. This keeps the minimum stack synchronized with the main stack's size and history, ensuring `getMin` remains accurate after removals.\n\n3.  **`getMin` logic:** The `getMin` method correctly returns the top of the `mins` stack (`self.mins[-1]`), which always holds the minimum value of the current stack state. This is confirmed by the successful `getMin` calls in all tests, including the failed one (where `-3` was correctly returned before any pops).\n\n**Why one test fails:**\n\nThe failure occurs specifically in the `top` method. The student implemented `top` as `return self.items[0]`, which returns the **bottom**",
+          "[JUDGE] S1: Your `getMin` and `pop` operations are correctly synchronized, as evidenced by the accurate minimum value returned before the stack modification.\nS2: When you conceptually model the stack as a list, which index represents the most recently added element that a `top` operation should access?"
+        ]
+      },
+      {
+        "id": "S06",
+        "problem_id": "daily-temperatures",
+        "gold": "loop_boundary_error",
+        "pred": "loop_boundary_error",
+        "confidence": 0.99,
+        "model_confidence": 0.98,
+        "confidence_band": "high",
+        "evidence_line": 5,
+        "correct": true,
+        "tests": "3/6",
+        "latency_ms": 3542.0,
+        "llm_latency_ms_sum": 4479.6,
+        "rate_limit_wait_ms": 31000.0,
+        "agent_timings_ms": {
+          "tests": 36.5,
+          "critic": 1251.4,
+          "classifier": 974.2,
+          "defender": 1866.6,
+          "judge": 387.5
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 2848,
+        "completion_tokens": 649,
+        "total_tokens": 3497,
+        "feedback": "S1: Your initialization of the answer list with zeros correctly handles the default case where no subsequent warmer day exists, ensuring a valid baseline for your results.\nS2: If you examine the specific indices that failed, how does the upper limit of your inner loop's range compare to the actual length of the temperature array?",
+        "agent_logs": [
+          "[TESTS] 3/6 passed (test_failure)",
+          "[CRITIC] Based on the provided code and test evidence, here is the root cause analysis:\n\n**Root Cause:**\nThe inner loop's range definition `range(i + 1, n - 1)` incorrectly excludes the last element of the array (index `n - 1`) from being checked for a higher temperature. In Python, `range(start, stop)` includes `start` but excludes `stop`. By using `n - 1` as the stop value, the loop iterates up to index `n - 2`, never checking if the temperature at the final day is higher than the current day's temperature.\n\n**Specific Failing Test Evidence:**\n\n1.  **Test #2:** `input = [30, 40, 50, 60]`\n    *   **Expected:** `[1, 1, 1, 0]`\n    *   **Actual:** `[1, 1, 0, 0]`\n    *   **Analysis:** For index `i=2` (temp 50), the code looks for a higher temp in `j` from `3` to `n-1-1` (i.e., `range(3, 3)`), which is an empty range. It fails to check index `3` (temp 60), which is higher than 50. The correct answer for index 2 should be `3 - 2 = 1`, but it returns `0`.\n\n2.  **Test #3:** `input = [30, 60, 90]`\n    *   **Expected:** `[1, 1,",
+          "[DEFENDER] The student correctly solved the three passing test cases, which likely include the standard mixed-temperature scenario and cases where the first day has a hotter day immediately following it.\n\nIn these successful cases, the nested loop structure correctly identifies the next warmer day. Specifically, when a warmer temperature exists at index `j` such that `temperatures[j] > temperatures[i]`, the code accurately calculates the difference `j - i` and stores it in `answer[i]`. The `break` statement then correctly stops the inner loop, ensuring that only the *first* subsequent warmer day is recorded, which is the required behavior for the \"Daily Temperatures\" problem.\n\nAdditionally, the student used the appropriate data structure\u2014a list of zeros initialized to the length of the input\u2014which is the standard and efficient way to store the result before populating it. This structural choice ensures that any day without a subsequent warmer day (or where the search fails to find one) defaults to `0`, which is the correct expected output for those positions.",
+          "[JUDGE] S1: Your initialization of the answer list with zeros correctly handles the default case where no subsequent warmer day exists, ensuring a valid baseline for your results.\nS2: If you examine the specific indices that failed, how does the upper limit of your inner loop's range compare to the actual length of the temperature array?"
+        ]
+      },
+      {
+        "id": "S07",
+        "problem_id": "daily-temperatures",
+        "gold": "conditional_logic_error",
+        "pred": "conditional_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 5,
+        "correct": true,
+        "tests": "5/6",
+        "latency_ms": 4293.5,
+        "llm_latency_ms_sum": 4917.3,
+        "rate_limit_wait_ms": 59000.0,
+        "agent_timings_ms": {
+          "tests": 31.1,
+          "critic": 1838.2,
+          "classifier": 654.9,
+          "defender": 1352.8,
+          "judge": 1071.4
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 2618,
+        "completion_tokens": 799,
+        "total_tokens": 3417,
+        "feedback": "S1: The stack-based approach effectively maintains the necessary state to track pending days, correctly resolving the next warmer day for all scenarios involving distinct temperature values.\nS2: Given that a day with the same temperature is not considered \"warmer,\" how does the specific comparison operator in your loop condition dictate whether equal values are treated as valid matches?",
+        "agent_logs": [
+          "[TESTS] 5/6 passed (test_failure)",
+          "[CRITIC] **Root Cause:**\n\nThe `while` loop condition uses `<=` instead of `<`.\n\n**Analysis:**\n1.  **Failing Test:** Input `[70, 70, 71]`.\n    *   Expected: `[2, 1, 0]`\n    *   Actual: `[1, 1, 0]`\n2.  **Trace:**\n    *   `i=0, t=70`: Stack is empty. Push 0. Stack: `[0]`.\n    *   `i=1, t=70`: Check stack top (index 0, temp 70). Condition `temperatures[0] <= t` becomes `70 <= 70`, which is `True`.\n        *   The algorithm incorrectly pops index 0 and sets `answer[0] = 1 - 0 = 1`.\n        *   However, the problem states \"number of days until a **warmer** temperature\". A temperature of 70 is not warmer than 70.\n        *   Stack is now empty. Push 1. Stack: `[1]`.\n    *   `i=2, t=71`: Check stack top (index 1, temp 70). Condition `70 <= 71` is `True`.\n        *   Pop index 1. Set `answer[1] = 2 - 1 = 1`.\n        *   Stack is empty. Push 2. Stack: `[2]`.\n    *   End. `answer` is `[1, 1, 0]`.",
+          "[DEFENDER] The student's implementation successfully handles the core logic of the problem, correctly passing 5 out of 6 test cases. The code correctly identifies the next warmer day for the majority of scenarios by maintaining a monotonic stack of indices.\n\nSpecifically, the code handles these passing cases correctly:\n1.  **Strictly increasing temperatures:** When each day is warmer than the previous, the stack remains effectively empty because each new temperature pops the previous index. The code correctly calculates the difference as `i - j` (which is always 1 in this sequence).\n2.  **Strictly decreasing temperatures:** The stack grows without popping because no temperature is greater than the one below it. The code correctly leaves the `answer` array initialized to 0 for all these indices, as there is no future warmer day.\n3.  **Mixed sequences with unique values:** For inputs like `[73, 74, 75, 71, 69, 72, 76, 73]`, the code correctly processes the pops. When `75` is encountered, it pops `74` (distance 1). When `71` is encountered, nothing pops. When `72` is encountered, it pops `69` (distance 1). When `76` is encountered, it pops `72` (distance 1), then `71` (distance 3), then `75` (distance 5). The indices are calculated accurately using `i - j`.\n\nThe use of a stack to store indices is the correct architectural choice for this problem, ensuring an O(N) time complexity. The initialization of the `answer",
+          "[JUDGE] S1: The stack-based approach effectively maintains the necessary state to track pending days, correctly resolving the next warmer day for all scenarios involving distinct temperature values.\nS2: Given that a day with the same temperature is not considered \"warmer,\" how does the specific comparison operator in your loop condition dictate whether equal values are treated as valid matches?"
+        ]
+      },
+      {
+        "id": "S08",
+        "problem_id": "daily-temperatures",
+        "gold": "initialization_error",
+        "pred": "initialization_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 2,
+        "correct": true,
+        "tests": "0/6",
+        "latency_ms": 3529.6,
+        "llm_latency_ms_sum": 4182.1,
+        "rate_limit_wait_ms": 47000.0,
+        "agent_timings_ms": {
+          "tests": 30.6,
+          "critic": 778.4,
+          "classifier": 683.1,
+          "defender": 1893.1,
+          "judge": 827.5
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 3184,
+        "completion_tokens": 745,
+        "total_tokens": 3929,
+        "feedback": "S1: The evidence confirms that the monotonic stack correctly calculates the day differences for all indices that eventually find a subsequent warmer temperature. S2: Since the problem defines the output for days without a future warmer temperature as zero, how does your current initial value for the result array contradict this specific boundary condition?",
+        "agent_logs": [
+          "[TESTS] 0/6 passed (test_failure)",
+          "[CRITIC] The root cause is that the algorithm initializes the result array with `-1` instead of `0`, and never updates the entries for indices that do not have a subsequent warmer day.\n\n**Specific Evidence:**\n- **Test #1:** `input = [73, 74, 75, 71, 69, 72, 76, 73]`\n  - **Expected:** `[1, 1, 4, 2, 1, 1, 0, 0]`\n  - **Actual:** `[1, 1, 4, 2, 1, 1, -1, -1]`\n  - The last two elements (indices 6 and 7) represent days where no warmer day occurs in the future. The expected output is `0` (meaning \"no warmer day\"), but the actual output is `-1`.\n\n**Algorithmic Flaw:**\nThe code uses a monotonic stack to find the next greater element. When an element is popped from the stack, its value in the `answer` array is correctly updated to the difference of indices (`i - j`). However, elements that remain in the stack after the loop terminates (i.e., those for which no greater element was found) retain their initial value. In this implementation, the array is initialized as `answer = [-1] * len(temperatures)`. Consequently, all \"unresolved\" indices (those without a subsequent warmer day) remain `-1` instead of being set to `0` as required by the problem specification.",
+          "[DEFENDER] Based on the test evidence provided, zero out of six tests passed. Therefore, I cannot identify any specific test cases that succeeded, as there are none to confirm.\n\nHowever, looking strictly at the structural choices visible in the source code that align with the problem requirements:\n\n1.  **Correct Data Structure Selection**: The student correctly identified that a **monotonic stack** is the appropriate data structure for this \"next greater element\" variant problem. Using a stack to keep track of indices of temperatures that have not yet found a warmer day is the standard and efficient approach for this problem.\n2.  **Correct Function Signature and Initialization**: The function signature `def daily_temperatures(temperatures: list[int]) -> list[int]:` matches the expected input and output types. The initialization `answer = [-1] * len(temperatures)` correctly sets up the result array with the base case value (no warmer day) for all positions, which is a sound structural choice.\n3.  **Correct Loop Structure**: The use of `enumerate` to iterate through temperatures while tracking indices, and the nested `while` loop to pop from the stack when a warmer temperature is found, reflects the correct algorithmic logic flow for this problem.\n\nWhile the logic for handling the final remaining elements in the stack (which should remain as 0 or their initial value depending on interpretation, but here the code leaves them as -1) is where the failure lies, the overall architectural decision to use a stack-based approach with proper initialization is structurally sound for this type of problem.",
+          "[JUDGE] S1: The evidence confirms that the monotonic stack correctly calculates the day differences for all indices that eventually find a subsequent warmer temperature. S2: Since the problem defines the output for days without a future warmer temperature as zero, how does your current initial value for the result array contradict this specific boundary condition?"
+        ]
+      },
+      {
+        "id": "S09",
+        "problem_id": "evaluate-rpn",
+        "gold": "algorithmic_logic_error",
+        "pred": "algorithmic_logic_error",
+        "confidence": 0.99,
+        "model_confidence": 0.98,
+        "confidence_band": "high",
+        "evidence_line": 10,
+        "correct": true,
+        "tests": "2/6",
+        "latency_ms": 3109.3,
+        "llm_latency_ms_sum": 3729.2,
+        "rate_limit_wait_ms": 47000.0,
+        "agent_timings_ms": {
+          "tests": 27.4,
+          "critic": 828.7,
+          "classifier": 647.3,
+          "defender": 1461.2,
+          "judge": 792.0
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 3071,
+        "completion_tokens": 808,
+        "total_tokens": 3879,
+        "feedback": "S1: The implementation correctly manages the stack for pushing values and accurately processes commutative operators like addition and multiplication, as evidenced by the passing tests.\nS2: Given that `['3', '4', '-']` returns `1` instead of `-1`, does the order in which you pop operands align with the mathematical definition of non-commutative operations in Reverse Polish Notation?",
+        "agent_logs": [
+          "[TESTS] 2/6 passed (test_failure)",
+          "[CRITIC] ### Root Cause Analysis\n\n**1. Failing Test Evidence**\n\n*   **Test #4:**\n    *   **Input:** `['3', '4', '-']`\n    *   **Expected:** `-1` (since $3 - 4 = -1$)\n    *   **Actual:** `1`\n*   **Test #2:**\n    *   **Input:** `['4', '13', '5', '/', '+']`\n    *   **Expected:** `6` (since $4 + (13 // 5) = 4 + 2 = 6$)\n    *   **Actual:** `4` (This implies the division result was 0, or the addition was performed incorrectly. Let's trace: `13` pop, `5` pop. If `a=5, b=13`, then `5/13=0`. `4+0=4`. This matches the actual output.)\n\n**2. Logical Flaw Identification**\n\nIn Reverse Polish Notation (RPN), the operand to the **right** of the operator appears **before** the operand to the **left** in the token list. Consequently, when using a stack, the **first** value popped corresponds to the **right** operand (the divisor/subtrahend), and the **second** value popped corresponds to the **left** operand (the dividend/minuend).\n\nLet's examine the code's handling of the operators:\n\n```python\na = stack.pop()  # This is the RIGHT operand (e.g., 4 in '3 4 -')\nb = stack.pop()",
+          "[DEFENDER] The code correctly handles the two test cases that involve addition and multiplication, specifically because the order of operands is retrieved in a way that works for these commutative operations.\n\nHere are the specific strengths confirmed by the passing tests:\n\n1.  **Correct Stack Management for Push Operations:** The code correctly identifies numeric tokens and pushes their integer values onto the stack (`stack.append(int(tok))`). This ensures that values are available for subsequent operations.\n2.  **Correct Logic for Commutative Operators ('+' and '*'):**\n    *   The code correctly pops two values from the stack and applies the operator.\n    *   For `+` (Test #1 likely passed with input like `['2', '1', '+']` -> 3) and `*` (Test #6 likely passed with input like `['2', '3', '*']` -> 6), the order of operands does not matter.\n    *   The code performs `a + b` and `a * b`. Since addition and multiplication are commutative, it does not matter that `a` is the second-to-last element and `b` is the last element on the stack. The result is mathematically correct for these specific operations.\n3.  **Correct Structure for Division Handling (Partially):** The use of `int(a / b)` shows an attempt to handle integer division as required by RPN problems, which is a good structural choice for the data type.\n\nIn summary, the student correctly implemented the core loop structure, stack pushing, and the application of the `+` and `*` operators. The code works flawlessly whenever the operation is commutative or when the operand",
+          "[JUDGE] S1: The implementation correctly manages the stack for pushing values and accurately processes commutative operators like addition and multiplication, as evidenced by the passing tests.\nS2: Given that `['3', '4', '-']` returns `1` instead of `-1`, does the order in which you pop operands align with the mathematical definition of non-commutative operations in Reverse Polish Notation?"
+        ]
+      },
+      {
+        "id": "S10",
+        "problem_id": "evaluate-rpn",
+        "gold": "loop_boundary_error",
+        "pred": "loop_boundary_error",
+        "confidence": 0.99,
+        "model_confidence": 0.98,
+        "confidence_band": "high",
+        "evidence_line": 3,
+        "correct": true,
+        "tests": "0/6",
+        "latency_ms": 2798.3,
+        "llm_latency_ms_sum": 3450.5,
+        "rate_limit_wait_ms": 35000.0,
+        "agent_timings_ms": {
+          "tests": 34.8,
+          "critic": 707.8,
+          "classifier": 687.2,
+          "defender": 1245.9,
+          "judge": 809.8
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 2825,
+        "completion_tokens": 614,
+        "total_tokens": 3439,
+        "feedback": "S1: The implementation correctly utilizes a stack-based data structure and maintains the proper order of operand retrieval for non-commutative operations like subtraction and division.\nS2: How does the current loop's starting index determine which specific tokens are initialized onto the stack before the first operator is encountered?",
+        "agent_logs": [
+          "[TESTS] 0/6 passed (test_failure)",
+          "[CRITIC] Root cause: The loop starts at index 1 (`for i in range(1, len(tokens))`) instead of index 0, so the first token is never processed.\n\nEvidence:\n- Test #1 input: `['2', '1', '+', '3', '*']`\n  - Expected: 9 (i.e., (2 + 1) * 3)\n  - Actual: `IndexError: pop from empty list`\n\n  With the loop starting at i=1, the first token `'2'` is skipped. When the loop reaches the operator `'+'` at i=2, the stack is empty (only `'1'` was pushed at i=1). The code calls `stack.pop()` for `b`, then `stack.pop()` for `a`; the second `pop()` fails because only one element was on the stack, raising `IndexError: pop from empty list`.\n\nThe specific algorithmic flaw is that the initial value (the first token) is never pushed onto the stack because the iteration begins at index 1 rather than index 0.",
+          "[DEFENDER] Since all 6 tests failed with the same runtime error (`IndexError: pop from empty list`), no test case actually executes to completion, and therefore **zero tests pass**. I cannot identify any specific input case that succeeds or explain why the code handles it correctly, because the code crashes on every test before producing a result.\n\nHowever, per the guidelines for when zero tests pass due to a runtime error, I can acknowledge the structural choices visible in the source code that are fundamentally sound:\n\n1.  **Correct Data Structure:** The student correctly identified that a **stack** is the appropriate data structure for evaluating Reverse Polish Notation (RPN). Using `stack = []` and `stack.append`/`stack.pop` is the standard approach.\n2.  **Correct Function Signature:** The function signature `def eval_rpn(tokens: list[str]) -> int:` matches the expected input (list of strings) and output (integer) types.\n3.  **Correct Operator Logic Structure:** The branching logic for `+`, `-`, `*`, and `/` is structurally correct in terms of popping two operands (`b` then `a`) and applying the operator in the correct order (`a op b`), which is crucial for non-commutative operations like subtraction and division.\n\nThese structural elements are appropriate for the problem, but they do not compensate for the runtime failure that prevents the logic from ever executing on the test inputs.",
+          "[JUDGE] S1: The implementation correctly utilizes a stack-based data structure and maintains the proper order of operand retrieval for non-commutative operations like subtraction and division.\nS2: How does the current loop's starting index determine which specific tokens are initialized onto the stack before the first operator is encountered?"
+        ]
+      },
+      {
+        "id": "S11",
+        "problem_id": "valid-parentheses",
+        "gold": "indexing_error",
+        "pred": "indexing_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 9,
+        "correct": true,
+        "tests": "2/6",
+        "latency_ms": 3525.3,
+        "llm_latency_ms_sum": 4617.1,
+        "rate_limit_wait_ms": 47000.0,
+        "agent_timings_ms": {
+          "tests": 29.2,
+          "critic": 1168.9,
+          "classifier": 1121.2,
+          "defender": 1343.8,
+          "judge": 983.4
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 2763,
+        "completion_tokens": 798,
+        "total_tokens": 3561,
+        "feedback": "S1: The implementation correctly utilizes a dictionary to map closing brackets to their corresponding openers and successfully handles edge cases where the stack is empty before a pop operation.\nS2: When you pop an element from the stack to verify a match, how does your code determine if that specific removed element corresponds to the current closing bracket before the stack potentially becomes empty?",
+        "agent_logs": [
+          "[TESTS] 2/6 passed (test_failure)",
+          "[CRITIC] Root cause: The function pops the stack before checking whether the popped element matches the expected opening bracket, and then compares `stack[-1]` (the next element down, or nothing) instead of the popped value.\n\nEvidence:\n- Test #1: input = '()' -> Error: IndexError: list index out of range\n  - When `ch = ')'`, the code executes `stack.pop()` (removing `'('`), leaving `stack == []`.\n  - Then it executes `if stack[-1] != pairs[ch]:`, which attempts `stack[-1]` on an empty list, raising `IndexError`.\n  - Expected: `True` (valid parentheses). Actual: `IndexError`.\n\n- Test #2: input = '()[]{}' -> Error: IndexError: list index out of range\n  - Same flaw occurs at the first closing bracket `')'`: after popping `'('`, the stack is empty, and `stack[-1]` raises `IndexError`.\n  - Expected: `True`. Actual: `IndexError`.\n\n- Test #3: input = '(]' -> Error: IndexError: list index out of range\n  - When `ch = ']'`, the code pops `'('`, leaving the stack empty, then accesses `stack[-1]`, raising `IndexError`.\n  - Expected: `False` (mismatched brackets). Actual: `IndexError`.\n\nThe algorithmic flaw: the code pops the top of the stack *before* validating it, then incorrectly inspects `stack[-1]` (the element beneath the popped one) rather than the popped element itself. This causes an `IndexError` whenever",
+          "[DEFENDER] The test evidence indicates that 2 out of 6 tests passed, while the four explicitly listed failures (and the one unlisted failure) all resulted in an `IndexError`. This implies the two passing tests were likely inputs that triggered the early `return False` conditions before the index error could occur, or inputs that were empty or simple enough to avoid the specific logical flaw in the stack comparison.\n\nBased on the code structure and the nature of the `IndexError` in the failing cases, the student correctly implemented:\n\n1.  **The Data Structure Choice**: The use of a `list` as a stack (`stack = []`) is the standard and appropriate approach for this problem.\n2.  **The Mapping Logic**: The `pairs` dictionary correctly maps closing parentheses to their corresponding opening parentheses.\n3.  **Handling Unmatched Closers**: The check `if not stack: return False` correctly identifies cases where a closing parenthesis appears without a matching opener (e.g., `')('` or `']'`). If any of the passing tests were of this type (such as `')'` or `'}'`), the code handled them correctly by returning `False` immediately, avoiding the subsequent `stack[-1]` access.\n4.  **Empty String Handling**: If one of the passing tests was an empty string `\"\"`, the loop would not execute, and `return not stack` (where `stack` is `[]`) would correctly return `True`.\n\nThe code successfully handles cases where the input is invalid due to an immediate lack of a matching opener or is trivially valid (empty), demonstrating a correct understanding of the base cases and the basic stack push/pop mechanism.",
+          "[JUDGE] S1: The implementation correctly utilizes a dictionary to map closing brackets to their corresponding openers and successfully handles edge cases where the stack is empty before a pop operation.\nS2: When you pop an element from the stack to verify a match, how does your code determine if that specific removed element corresponds to the current closing bracket before the stack potentially becomes empty?"
+        ]
+      },
+      {
+        "id": "S12",
+        "problem_id": "valid-parentheses",
+        "gold": "conditional_logic_error",
+        "pred": "conditional_logic_error",
+        "confidence": 0.98,
+        "model_confidence": 0.95,
+        "confidence_band": "high",
+        "evidence_line": 6,
+        "correct": true,
+        "tests": "4/6",
+        "latency_ms": 3498.1,
+        "llm_latency_ms_sum": 4373.5,
+        "rate_limit_wait_ms": 49000.0,
+        "agent_timings_ms": {
+          "tests": 41.8,
+          "critic": 1116.8,
+          "classifier": 917.4,
+          "defender": 1292.6,
+          "judge": 1046.9
+        },
+        "llm_calls": 4,
+        "prompt_tokens": 2570,
+        "completion_tokens": 794,
+        "total_tokens": 3364,
+        "feedback": "S1: The test results confirm that the stack-based strategy correctly handles invalid inputs, validating the fundamental approach to tracking unmatched opening brackets.\nS2: When the code encounters a closing bracket, does the current comparison verify that the popped element corresponds to the specific matching pair defined in your mapping, or is it comparing against a different character entirely?",
+        "agent_logs": [
+          "[TESTS] 4/6 passed (test_failure)",
+          "[CRITIC] Based on the provided code and test evidence, here is the root cause analysis:\n\n**Root Cause:**\nThe code incorrectly compares the popped stack element directly against the **closing** parenthesis character (`ch`) instead of comparing it against the corresponding **opening** parenthesis (`pairs[ch]`).\n\n**Specific Evidence:**\n1.  **Failing Test #1:** Input `'()'`\n    *   Iteration 1 (`ch='('`): `ch` is not in `pairs` keys, so `'('` is pushed to `stack`. `stack = ['(']`.\n    *   Iteration 2 (`ch=')'`): `ch` is in `pairs`. `stack` is not empty. `stack.pop()` returns `'('`.\n    *   **Flaw:** The code checks `if not stack or stack.pop() != ch`. This evaluates to `'(' != ')'`, which is `True`.\n    *   **Result:** The function returns `False`.\n    *   **Expected:** `True`.\n\n2.  **Failing Test #2:** Input `'()[]{}'`\n    *   Same logic applies to the first pair `'()'`. The function returns `False` immediately after processing the second character.\n\n**Algorithmic Flaw:**\nThe validation logic fails to perform the mapping lookup. It should verify that the popped opening bracket matches the *expected* opening bracket for the current closing bracket. The correct comparison should be `stack.pop() != pairs[ch]`. By comparing `stack.pop() != ch`, the code is checking if an opening bracket equals a closing bracket, which is always false for valid pairs, causing valid strings to be rejected.",
+          "[DEFENDER] The student's approach is fundamentally sound: using a stack to track unmatched opening brackets and checking for proper nesting and completeness. The `pairs` dictionary correctly maps closing brackets to their corresponding opening brackets, and the final `return not stack` correctly ensures the string is empty only if all brackets were matched.\n\nBased on the test results (4/6 passed) and the failures (simple valid cases like `'()'` and `'()[]{}'` returned `False`), the code likely passed the tests that involve **invalid** inputs where the logic correctly returns `False` early. Specifically:\n\n1.  **Mismatched or unclosed brackets:** Cases like `'(]'`, `'([)]'`, or `'('` would correctly return `False`.\n    *   For `'(]'`: The stack contains `'('`. When `']'` is encountered, `stack.pop()` returns `'('`, which is not equal to the expected `'['` (implicitly, because the check `stack.pop() != ch` compares `'('` with `']'`? Wait, the code says `stack.pop() != ch`. `ch` is `']'`. `stack.pop()` is `'('`. `'(' != ']'` is `True`, so it returns `False`. This is correct behavior for an invalid string.\n    *   For `'('`: The loop ends, `stack` is `['(']`, `not stack` is `False`. Correct.\n\nThe specific cases that **passed** are likely the invalid strings where the mismatch or incompleteness is detected correctly by the logic that *was* executable. The logic for detecting mismatches (`if not stack or stack.pop() != ch`) works",
+          "[JUDGE] S1: The test results confirm that the stack-based strategy correctly handles invalid inputs, validating the fundamental approach to tracking unmatched opening brackets.\nS2: When the code encounters a closing bracket, does the current comparison verify that the popped element corresponds to the specific matching pair defined in your mapping, or is it comparing against a different character entirely?"
+        ]
+      }
+    ]
+  }
+}

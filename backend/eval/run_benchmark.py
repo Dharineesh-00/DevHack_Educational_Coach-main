@@ -115,6 +115,17 @@ def run_settings() -> dict:
     }
 
 
+def critical_path_ms(timings: dict) -> float:
+    """End-to-end time without rate-limit waits: tests -> Critic -> max(Defender, classifier) -> Judge.
+
+    Each stage time already excludes its own 429 waits. Defender and classifier run in
+    parallel, so their waits overlap and cannot simply be subtracted from the wall time.
+    """
+    t = timings or {}
+    return round(t.get("tests", 0.0) + t.get("single", 0.0) + t.get("critic", 0.0)
+                 + max(t.get("defender", 0.0), t.get("classifier", 0.0)) + t.get("judge", 0.0), 1)
+
+
 EXPECTED_CALLS = {"single": 1, "multi": 4}  # multi: Critic, Defender, classifier, Judge
 
 
@@ -138,8 +149,9 @@ async def run_mode(mode: str, subs: list[dict], delay: float,
             repo=repo,
             eval_mode=mode,
         )
+        wall_raw = (time.perf_counter() - t0) * 1000
         # Exclude time spent sleeping on provider 429s (free-tier throttling).
-        wall = (time.perf_counter() - t0) * 1000 - r.rate_limit_wait_ms
+        wall = critical_path_ms(r.agent_timings_ms) if r.agent_timings_ms else wall_raw - r.rate_limit_wait_ms
         rows.append({
             "id": s["id"],
             "problem_id": s["problem_id"],
@@ -152,6 +164,7 @@ async def run_mode(mode: str, subs: list[dict], delay: float,
             "correct": r.misconception_id == s["label"],
             "tests": f"{r.test_results.passed}/{r.test_results.total}" if r.test_results else "",
             "latency_ms": round(wall, 1),
+            "wall_ms_incl_waits": round(wall_raw, 1),
             "llm_latency_ms_sum": r.llm_latency_ms,
             "rate_limit_wait_ms": r.rate_limit_wait_ms,
             "agent_timings_ms": r.agent_timings_ms or {},
@@ -297,6 +310,10 @@ async def main() -> None:
             raise SystemExit("--checkpoint supports --repeats 1 only")
         ck_path = Path(args.checkpoint)
         ck = json.loads(ck_path.read_text()) if ck_path.exists() else {"llm_backend": backend, "rows": {}}
+        for saved in ck["rows"].values():  # rows saved before the critical-path fix
+            for x in saved:
+                if x.get("agent_timings_ms"):
+                    x["latency_ms"] = critical_path_ms(x["agent_timings_ms"])
         if ck["llm_backend"] != backend:
             raise SystemExit(f"checkpoint is for {ck['llm_backend']}, current backend is {backend}")
 
