@@ -77,8 +77,57 @@ def build_test_harness(student_code: str, problem: ProblemDefinition) -> str:
     tests_json = json.dumps(tests_payload)
     fn_name = json.dumps(problem.entrypoint)
     is_design = "True" if getattr(problem, "kind", "function") == "design" else "False"
+    input_adapter = json.dumps(problem.input_adapter)
+    result_adapter = json.dumps(problem.result_adapter)
+    output_comparison = json.dumps(problem.output_comparison)
+    mutates_argument = repr(problem.mutates_argument)
 
     harness_code = f"""
+# ----------------- INPUT DATA STRUCTURES -----------------
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+def __dsa_list_from_values(values):
+    head = None
+    for value in reversed(values):
+        head = ListNode(value, head)
+    return head
+
+def __dsa_list_to_values(node):
+    values = []
+    seen = set()
+    while node is not None and id(node) not in seen:
+        seen.add(id(node))
+        values.append(node.val)
+        node = node.next
+    return values
+
+def __dsa_tree_from_level_order(values):
+    if not values or values[0] is None:
+        return None
+    root = TreeNode(values[0])
+    queue = [root]
+    index = 1
+    while queue and index < len(values):
+        node = queue.pop(0)
+        if index < len(values) and values[index] is not None:
+            node.left = TreeNode(values[index])
+            queue.append(node.left)
+        index += 1
+        if index < len(values) and values[index] is not None:
+            node.right = TreeNode(values[index])
+            queue.append(node.right)
+        index += 1
+    return root
+
 # ----------------- STUDENT CODE -----------------
 {student_code}
 
@@ -95,9 +144,18 @@ def __dsa_run_design(cls, ops, op_args):
 
 def __dsa_test_runner():
     is_design = {is_design}
+    input_adapter = {input_adapter}
+    result_adapter = {result_adapter}
+    output_comparison = {output_comparison}
+    mutates_argument = {mutates_argument}
     raw_tests = _json.loads({repr(tests_json)})
     fn_name = {fn_name}
     results = []
+
+    def normalize_unordered(value):
+        if isinstance(value, list):
+            return sorted((normalize_unordered(item) for item in value), key=repr)
+        return value
 
     fn = globals().get(fn_name)
     if fn is None or not callable(fn):
@@ -114,12 +172,32 @@ def __dsa_test_runner():
     else:
         for tc in raw_tests:
             inp = tc["args"][0] if len(tc["args"]) == 1 else tc["args"]
+            args = list(tc["args"])
             try:
+                if input_adapter == "linked_list":
+                    args[0] = __dsa_list_from_values(args[0])
+                elif input_adapter == "linked_lists":
+                    args[0] = [__dsa_list_from_values(values) for values in args[0]]
+                elif input_adapter == "tree":
+                    args[0] = __dsa_tree_from_level_order(args[0])
+
                 if is_design:
-                    actual = __dsa_run_design(fn, tc["args"][0], tc["args"][1])
+                    actual = __dsa_run_design(fn, args[0], args[1])
                 else:
-                    actual = fn(*tc["args"])
-                if isinstance(tc["expected"], bool):
+                    actual = fn(*args)
+
+                if mutates_argument is not None:
+                    actual = args[mutates_argument]
+                if result_adapter == "linked_list":
+                    actual = __dsa_list_to_values(actual)
+                elif result_adapter == "node_value":
+                    actual = actual.val if actual is not None else None
+
+                if output_comparison == "unordered":
+                    passed = sorted(actual) == sorted(tc["expected"])
+                elif output_comparison == "unordered_nested":
+                    passed = normalize_unordered(actual) == normalize_unordered(tc["expected"])
+                elif isinstance(tc["expected"], bool):
                     passed = isinstance(actual, bool) and actual == tc["expected"]
                 else:
                     passed = bool(actual == tc["expected"])

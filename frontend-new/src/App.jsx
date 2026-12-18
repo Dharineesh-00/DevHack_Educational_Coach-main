@@ -2,94 +2,14 @@ import { useState, useRef, useEffect, useCallback, memo } from 'react'
 import { Code2, Brain, Terminal, Send, Loader2, Layers, ChevronRight, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, CheckCircle2, XCircle, Check, X } from 'lucide-react'
 import MonacoEditor from '@monaco-editor/react'
 import axios from 'axios'
+import { CATEGORIES, PROBLEMS } from './data/problems'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api'
+const API_CONFIG = API_BASE.includes('ngrok')
+  ? { headers: { 'ngrok-skip-browser-warning': 'true' } }
+  : {}
 const EMPTY_TESTS = []
-
-// ─── Stack Problems Data ───────────────────────────────────────────────────────
-const PROBLEMS = [
-  {
-    id: 1,
-    slug: 'valid-parentheses',
-    title: 'Valid Parentheses',
-    difficulty: 'Easy',
-    description:
-      'Given a string s containing just the characters \'(\', \')\', \'{\', \'}\', \'[\' and \']\', determine if the input string is valid.\n\nA string is valid if:\n• Every open bracket is closed by the same type of bracket.\n• Open brackets are closed in the correct order.\n• Every close bracket has a corresponding open bracket.',
-    examples: [
-      { input: 's = "()"', output: 'True' },
-      { input: 's = "()[]{}"', output: 'True' },
-      { input: 's = "(]"', output: 'False' },
-    ],
-    starterCode: `def is_valid(s: str) -> bool:
-    # Hint: use a stack to track open brackets
-    pass
-`,
-  },
-  {
-    id: 2,
-    slug: 'min-stack',
-    title: 'Min Stack',
-    difficulty: 'Medium',
-    description:
-      'Design a stack that supports push, pop, top, and retrieving the minimum element in constant time O(1).\n\nImplement the MinStack class:\n• MinStack() — initializes the stack object.\n• push(val) — pushes val onto the stack.\n• pop() — removes the top element.\n• top() — gets the top element.\n• getMin() — retrieves the minimum element.',
-    examples: [
-      { input: 'push(-2), push(0), push(-3)\ngetMin()', output: '-3' },
-      { input: 'pop()\ntop()', output: '0' },
-      { input: 'getMin()', output: '-2' },
-    ],
-    starterCode: `class MinStack:
-    def __init__(self):
-        # Hint: maintain a second stack for minimums
-        pass
-
-    def push(self, val: int) -> None:
-        pass
-
-    def pop(self) -> None:
-        pass
-
-    def top(self) -> int:
-        pass
-
-    def getMin(self) -> int:
-        pass
-`,
-  },
-  {
-    id: 3,
-    slug: 'daily-temperatures',
-    title: 'Daily Temperatures',
-    difficulty: 'Medium',
-    description:
-      'Given an array of integers temperatures representing daily temperatures, return an array answer such that answer[i] is the number of days you have to wait after the i-th day to get a warmer temperature.\n\nIf there is no future day with a warmer temperature, answer[i] = 0.',
-    examples: [
-      { input: 'temperatures = [73,74,75,71,69,72,76,73]', output: '[1,1,4,2,1,1,0,0]' },
-      { input: 'temperatures = [30,40,50,60]', output: '[1,1,1,0]' },
-      { input: 'temperatures = [30,60,90]', output: '[1,1,0]' },
-    ],
-    starterCode: `def daily_temperatures(temperatures: list[int]) -> list[int]:
-    # Hint: use a monotonic decreasing stack of indices
-    pass
-`,
-  },
-  {
-    id: 4,
-    slug: 'evaluate-rpn',
-    title: 'Evaluate Reverse Polish Notation',
-    difficulty: 'Medium',
-    description:
-      'Evaluate the value of an arithmetic expression in Reverse Polish Notation (RPN).\n\nValid operators are +, -, *, and /. Each operand may be an integer or another expression.\n\nNote: Division truncates toward zero.',
-    examples: [
-      { input: 'tokens = ["2","1","+","3","*"]', output: '9' },
-      { input: 'tokens = ["4","13","5","/","+"]', output: '6' },
-      { input: 'tokens = ["10","6","9","3","+","-11","*","/","*","17","+","5","+"]', output: '22' },
-    ],
-    starterCode: `def eval_rpn(tokens: list[str]) -> int:
-    # Hint: push operands; on operator, pop two values and push result
-    pass
-`,
-  },
-]
+const DIFFICULTY_ORDER = { Easy: 0, Medium: 1, Hard: 2 }
 
 const DIFF_COLORS = {
   Easy:   'text-[#667085]',
@@ -98,7 +18,7 @@ const DIFF_COLORS = {
 }
 
 // ─── Problem Sidebar ───────────────────────────────────────────────────────────
-const ProblemSidebar = memo(function ProblemSidebar({ problems, selected, onSelect, isCollapsed, onToggle }) {
+const ProblemSidebar = memo(function ProblemSidebar({ problems, selected, onSelect, category, onCategoryChange, difficulty, onDifficultyChange, isCollapsed, onToggle }) {
   if (isCollapsed) {
     return (
       <div className="flex h-full w-12 shrink-0 flex-col items-center border-r border-[#313244] bg-[#181825]">
@@ -122,14 +42,47 @@ const ProblemSidebar = memo(function ProblemSidebar({ problems, selected, onSele
       <div className="flex items-center gap-2 px-4 py-3 border-b border-[#313244]">
         <Layers size={15} className="text-[#89b4fa]" />
         <span className="text-xs font-semibold text-[#cdd6f4] tracking-widest uppercase">Problems</span>
+        <span className="ml-auto text-[10px] text-[#a6adc8]">{problems.length}</span>
         <button
           onClick={onToggle}
-          className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#313244] bg-[#1e1e2e] text-[#cdd6f4] transition-colors hover:bg-[#232334]"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#313244] bg-[#1e1e2e] text-[#cdd6f4] transition-colors hover:bg-[#232334]"
           aria-label="Hide problems panel"
           title="Hide problems panel"
         >
           <PanelLeftClose size={13} />
         </button>
+      </div>
+      <div className="border-b border-[#313244] py-1">
+        {CATEGORIES.map((item) => (
+          <button
+            key={item}
+            onClick={() => onCategoryChange(item)}
+            aria-current={category === item ? 'page' : undefined}
+            className={`w-full px-4 py-1.5 text-left text-xs transition-colors ${
+              category === item
+                ? 'bg-[#232334] font-semibold text-[#89b4fa]'
+                : 'text-[#a6adc8] hover:bg-[#232334]'
+            }`}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-1 border-b border-[#313244] px-2 py-2">
+        {['Easy', 'Medium', 'Hard'].map((level) => (
+          <button
+            key={level}
+            onClick={() => onDifficultyChange(level)}
+            aria-pressed={difficulty === level}
+            className={`flex-1 rounded px-1 py-1 text-[10px] font-semibold transition-colors ${
+              difficulty === level
+                ? 'bg-[#313244] text-[#cdd6f4] ring-1 ring-[#89b4fa]'
+                : 'text-[#a6adc8] hover:bg-[#232334]'
+            }`}
+          >
+            {level}
+          </button>
+        ))}
       </div>
       <div className="flex-1 overflow-y-auto">
         {problems.map((p) => (
@@ -154,7 +107,7 @@ const ProblemSidebar = memo(function ProblemSidebar({ problems, selected, onSele
       </div>
     </div>
   )
-}
+})
 
 // ─── Problem Description Panel ─────────────────────────────────────────────────
 const ProblemPane = memo(function ProblemPane({ problem }) {
@@ -170,13 +123,24 @@ const ProblemPane = memo(function ProblemPane({ problem }) {
         </div>
         <p className="text-[#a6adc8] leading-relaxed whitespace-pre-wrap">{problem.description}</p>
       </div>
+      <div>
+        <h3 className="mb-1 text-xs font-semibold text-[#cdd6f4]">Constraints</h3>
+        <p className="text-[#a6adc8] leading-relaxed whitespace-pre-wrap">{problem.constraints}</p>
+      </div>
       <div className="space-y-2">
+        <h3 className="text-xs font-semibold text-[#cdd6f4]">Examples</h3>
         {problem.examples.map((ex, i) => (
           <div key={i} className="rounded-lg bg-[#11111b] border border-[#313244] p-3 font-mono text-xs space-y-1">
             <div><span className="text-[#585b70]">Input:  </span><span className="text-[#a6e3a1]">{ex.input}</span></div>
             <div><span className="text-[#585b70]">Output: </span><span className="text-[#89b4fa]">{ex.output}</span></div>
           </div>
         ))}
+      </div>
+      <div>
+        <h3 className="mb-1 text-xs font-semibold text-[#cdd6f4]">Hints</h3>
+        <ol className="list-decimal space-y-1 pl-4 text-[#a6adc8]">
+          {problem.hints.map((hint, i) => <li key={i}>{hint}</li>)}
+        </ol>
       </div>
     </div>
   )
@@ -492,7 +456,7 @@ function LearningTab({ misconception, recurrenceCount, sameStreak, agentLogs }) 
   useEffect(() => {
     if (!misconception?.id) return
     const attemptsUrl = `${API_BASE}/attempts/test-user-1/${encodeURIComponent(misconception.id)}`
-    axios.get(attemptsUrl)
+    axios.get(attemptsUrl, API_CONFIG)
       .then((response) => setAttempts(response.data))
       .catch(() => setAttempts([]))
   }, [misconception?.id, recurrenceCount])
@@ -589,6 +553,8 @@ function AgentTerminal({ agentLogs, misconception, recurrenceCount, isCollapsed,
 function App() {
   const [selectedProblem, setSelectedProblem] = useState(PROBLEMS[0])
   const [code, setCode] = useState(PROBLEMS[0].starterCode)
+  const [selectedCategory, setSelectedCategory] = useState(PROBLEMS[0].category)
+  const [selectedDifficulty, setSelectedDifficulty] = useState('Easy')
   const [language] = useState('python')
   const [isLoading, setIsLoading] = useState(false)
   const [isProblemsCollapsed, setIsProblemsCollapsed] = useState(false)
@@ -623,7 +589,7 @@ function App() {
     setIsChatLoading(true)
     try {
       // History already uses 'user'/'assistant' — send directly, no remapping needed
-      const response = await axios.post(`${API_BASE}/chat`, { messages: updatedHistory })
+      const response = await axios.post(`${API_BASE}/chat`, { messages: updatedHistory }, API_CONFIG)
       setChatHistory((prev) => [...prev, { role: 'assistant', content: response.data.reply }])
     } catch (err) {
       const msg = err.response?.data?.detail ?? err.message ?? 'Unknown error.'
@@ -645,6 +611,28 @@ function App() {
     miscHistory.current = []
   }, [])
 
+  const handleSelectCategory = useCallback((category) => {
+    setSelectedCategory(category)
+    setSelectedDifficulty('Easy')
+    const firstEasyProblem = PROBLEMS
+      .filter((problem) => problem.category === category && problem.difficulty === 'Easy')
+      .sort((a, b) => DIFFICULTY_ORDER[a.difficulty] - DIFFICULTY_ORDER[b.difficulty])[0]
+    if (firstEasyProblem) handleSelectProblem(firstEasyProblem)
+  }, [handleSelectProblem])
+
+  const handleSelectDifficulty = useCallback((difficulty) => {
+    setSelectedDifficulty(difficulty)
+    const firstProblem = PROBLEMS
+      .filter((problem) => problem.category === selectedCategory && problem.difficulty === difficulty)
+      .sort((a, b) => DIFFICULTY_ORDER[a.difficulty] - DIFFICULTY_ORDER[b.difficulty])[0]
+    if (firstProblem) handleSelectProblem(firstProblem)
+  }, [handleSelectProblem, selectedCategory])
+
+  const topicProblems = PROBLEMS
+    .filter((problem) => problem.category === selectedCategory)
+    .sort((a, b) => DIFFICULTY_ORDER[a.difficulty] - DIFFICULTY_ORDER[b.difficulty])
+  const visibleProblems = topicProblems.filter((problem) => problem.difficulty === selectedDifficulty)
+
   const handleSubmitCode = useCallback(async () => {
     setIsLoading(true)
     setChatHistory((prev) => [
@@ -662,7 +650,7 @@ function App() {
         user_id: 'test-user-1',
         problem_id: selectedProblem.slug,
         code,
-      })
+      }, API_CONFIG)
       const data = response.data
 
       if (data.test_results) {
@@ -705,9 +693,13 @@ function App() {
     <div className="flex h-screen w-screen bg-[#1e1e2e] text-[#cdd6f4] overflow-hidden">
       {/* Problem selector sidebar */}
       <ProblemSidebar
-        problems={PROBLEMS}
+        problems={visibleProblems}
         selected={selectedProblem}
         onSelect={handleSelectProblem}
+        category={selectedCategory}
+        onCategoryChange={handleSelectCategory}
+        difficulty={selectedDifficulty}
+        onDifficultyChange={handleSelectDifficulty}
         isCollapsed={isProblemsCollapsed}
         onToggle={() => setIsProblemsCollapsed((prev) => !prev)}
       />
