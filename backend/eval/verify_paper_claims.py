@@ -355,6 +355,16 @@ def check_all(results_path: Path | None) -> list[Claim]:
     add("VI-G", "Per-stage mean times (tests 33, Critic 987, Defender 1,423, classifier 1,033, Judge 860 ms)",
         "FAIL" if bad else "PASS", "; ".join(bad) if bad else
         "; ".join(f"{k} {v['mean']:,.0f} ms (median {v['median']:,.0f})" for k, v in tim.items()))
+    full = _load_eval(results_path, subs, len(subs))
+    if full is not None:
+        _, _, fs, fm = full
+        add("Tables 5-6 vs all 50", f"The n = {pcl['n']} results hold for the full set of {len(subs)} submissions",
+            "WARN" if abs(fm["accuracy"] - mm["accuracy"]) > 0.02 or abs(fs["accuracy"] - ms["accuracy"]) > 0.02 else "PASS",
+            f"all {len(subs)}: multi {fm['accuracy']:.2%} acc / {fm['macro_f1']:.2%} F1 / {fm['mean_latency_ms']:,.0f} ms / "
+            f"{fm['mean_tokens_per_submission']:,.0f} tok; single {fs['accuracy']:.2%} / {fs['macro_f1']:.2%} / "
+            f"{fs['mean_latency_ms']:,.0f} ms / {fs['mean_tokens_per_submission']:,.0f} tok "
+            f"(paper, n = {pcl['n']}: multi {m5['accuracy']:.2%} / {m5['macro_f1']:.2%}, single "
+            f"{pcl['single']['accuracy']:.2%} / {pcl['single']['macro_f1']:.2%})")
     ratio_t = mm["mean_tokens_per_submission"] / ms["mean_tokens_per_submission"]
     ratio_l = mm["mean_latency_ms"] / ms["mean_latency_ms"]
     add("VI-G, VII", "Multi-agent uses about five times the tokens at about 4.8 times the latency",
