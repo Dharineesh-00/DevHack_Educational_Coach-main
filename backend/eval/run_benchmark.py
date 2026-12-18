@@ -74,8 +74,31 @@ def classification_metrics(gold: list[str], pred: list[str]) -> dict:
     }
 
 
-# Values printed in the ICSACS 2026 camera-ready paper (Tables V and VI).
+# Values printed in camera-ready v4 (Atlas_ICSACS2026_CameraReady_Template_v4, 18 Dec 2026):
+# Tables 5 and 6, "Qwen3.8-27B via Groq, n = 34" (the first 34 submissions, S01-S34).
 PAPER_CLAIMS = {
+    "n": 34,
+    "model": "groq:qwen/qwen3.8-27b",
+    "single": {"accuracy": 0.8824, "macro_f1": 0.8823, "mean_latency_ms": 723, "mean_tokens_per_submission": 683},
+    "multi": {"accuracy": 0.9412, "macro_precision": 0.9592, "macro_recall": 0.9238, "macro_f1": 0.9317,
+              "mean_latency_ms": 3444, "mean_tokens_per_submission": 3458},
+    # Stage means quoted in the Evaluation text (ms)
+    "agent_timings_ms": {"tests": 33, "critic": 987, "defender": 1423, "classifier": 1033, "judge": 860},
+    # Table 6 (multi-agent, class-wise): precision, recall, F1
+    "table_vi": {
+        "loop_boundary_error": (1.0, 1.0, 1.0),
+        "indexing_error": (1.0, 0.80, 0.8889),
+        "conditional_logic_error": (1.0, 1.0, 1.0),
+        "algorithmic_logic_error": (0.7143, 1.0, 0.8333),
+        "complexity_analysis_error": (1.0, 1.0, 1.0),
+        "initialization_error": (1.0, 1.0, 1.0),
+        "other_unspecified": (1.0, 0.6667, 0.80),
+    },
+    "table_vi_macro": (0.9592, 0.9238, 0.9317),
+}
+
+# Values in the first camera-ready draft (17 Dec 2026), before the live run. Superseded by PAPER_CLAIMS.
+PAPER_CLAIMS_V1 = {
     "single": {"accuracy": 0.70, "macro_f1": 0.66, "mean_latency_ms": 3200, "mean_tokens_per_submission": 780},
     "multi": {"accuracy": 0.80, "macro_f1": 0.77, "mean_latency_ms": 8000, "mean_tokens_per_submission": 2040},
     # Table VI (class-wise, labelled "illustrative" in the paper): precision, recall, F1

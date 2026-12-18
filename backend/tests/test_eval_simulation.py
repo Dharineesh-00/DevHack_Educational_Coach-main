@@ -21,7 +21,7 @@ sys.path.insert(0, str(backend_dir))
 
 import orchestrator  # noqa: E402
 from db.mock_repo import MockMetricsRepository  # noqa: E402
-from eval.run_benchmark import PAPER_CLAIMS, classification_metrics  # noqa: E402
+from eval.run_benchmark import PAPER_CLAIMS_V1, classification_metrics  # noqa: E402
 from services import llm_provider  # noqa: E402
 
 SUBS = json.loads((backend_dir / "eval" / "submissions.json").read_text())
@@ -90,7 +90,7 @@ def test_simulated_learner_recurrence_and_escalation():
         assert set(r.agent_timings_ms) == {"tests", "critic", "defender", "classifier", "judge"}
 
 
-def test_metrics_reproduce_paper_table_vi():
+def test_metrics_reproduce_first_draft_table_vi():
     # Support (gold) per category from the paper: 8,8,8,8,6,6,6.
     support = {"loop_boundary_error": 8, "indexing_error": 8, "conditional_logic_error": 8,
                "algorithmic_logic_error": 8, "complexity_analysis_error": 6,
@@ -118,7 +118,7 @@ def test_metrics_reproduce_paper_table_vi():
     assert collections.Counter(gold) == support and collections.Counter(pred) == predicted
     m = classification_metrics(gold, pred)
     assert round(m["accuracy"], 4) == 0.90
-    for cat, (p, r, f) in PAPER_CLAIMS["table_vi"].items():
+    for cat, (p, r, f) in PAPER_CLAIMS_V1["table_vi"].items():
         c = m["per_category"][cat]
         assert abs(c["precision"] - p) < 1e-3 and abs(c["recall"] - r) < 1e-3 and abs(c["f1"] - f) < 1e-3
     assert abs(m["macro_precision"] - 0.9127) < 1e-3
