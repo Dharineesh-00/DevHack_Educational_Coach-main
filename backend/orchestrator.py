@@ -112,6 +112,8 @@ class OrchestrationResult:
     confidence_band: str = ""
     total_latency_ms: float = 0.0
     llm_calls: int = 0
+    # One record per model call: agent, provider request id, UTC start time, tokens, latency
+    llm_call_log: list | None = None
     prompt_tokens: int = 0
     completion_tokens: int = 0
 
@@ -564,6 +566,7 @@ async def run(
         confidence_band=confidence_band,
         total_latency_ms=round(total_ms, 1),
         llm_calls=len(usage),
+        llm_call_log=usage,
         prompt_tokens=sum(u["prompt_tokens"] for u in usage),
         completion_tokens=sum(u["completion_tokens"] for u in usage),
     )

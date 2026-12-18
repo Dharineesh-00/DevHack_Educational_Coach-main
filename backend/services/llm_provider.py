@@ -140,6 +140,8 @@ class LLMClient:
         temperature = float(opts.pop("temperature", 0.7))
         start = time.perf_counter()
         waited_s = 0.0  # time spent sleeping on 429s; excluded from the reported latency
+        request_id = ""  # provider response id, kept as evidence of the call
+        started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
         if self.provider == "offline":
             raise LLMUnavailableError("LLM_PROVIDER=offline")
@@ -188,6 +190,7 @@ class LLMClient:
                     await asyncio.sleep(min(wait, 20.0))
                 resp.raise_for_status()
                 data = resp.json()
+                request_id = str(data.get("id") or "")
                 text = data["choices"][0]["message"]["content"] or ""
             except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
                 detail = ""
@@ -209,6 +212,9 @@ class LLMClient:
             "prompt_tokens": prompt_tokens,
             "completion_tokens": completion_tokens,
             "rate_limit_wait_ms": round(waited_s * 1000, 1),
+            "request_id": request_id,
+            "started_at": started_at,
+            "model": self.model,
         }
         USAGE.per_call.append(record)
         if usage_sink is not None:
