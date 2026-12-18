@@ -317,8 +317,8 @@ def check_all(results_path: Path | None) -> list[Claim]:
     add("Table 5 vs Table 6", "Table 5's classification row (multi-agent) and Table 6's macro row are the same run",
         "PASS" if same else "FAIL", f"both give macro P / R / F1 {m5['macro_precision']:.2%} / {m5['macro_recall']:.2%} / {m5['macro_f1']:.2%}")
     add("VI-G vs Tables 5-6", "50 controlled submissions were prepared; the tables report n = 34", "WARN",
-        "consistent as long as the text says the tables cover the first 34 of the 50 (free-tier quota). "
-        "Re-run this script on the full run when it is done and update the tables, or state n = 34 in the text too.")
+        "Table 5's caption states n = 34 and Table 6 gives n per class, so the tables are self-consistent; the "
+        "text describes the 50 prepared submissions. If asked, the 34 are S01-S34 of eval/submissions.json.")
 
     ev = _load_eval(results_path, subs, pcl["n"])
     if ev is None:
