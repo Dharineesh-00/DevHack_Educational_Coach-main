@@ -1,5 +1,5 @@
 """
-Check each concrete claim of the ICSACS 2026 paper against this repository.
+Check each concrete claim of the ICSACS 2026 paper (camera-ready v4) against this repository.
 
 Every claim is listed with the paper section it comes from and an automated
 check. Results:
@@ -10,7 +10,7 @@ check. Results:
 * PENDING   needs a live-model benchmark result that is not saved yet
 
 Run from backend/:
-    python eval/verify_paper_claims.py                      # uses newest live result in eval/results/
+    python eval/verify_paper_claims.py                      # uses newest full run, else the checkpoint
     python eval/verify_paper_claims.py --results eval/results/<file>.json
     python eval/verify_paper_claims.py --out eval/results/paper_claims.md
 
@@ -94,6 +94,26 @@ def _latest_live_result() -> Path | None:
     return None
 
 
+def _load_eval(results_path: Path | None, subs: list[dict], n: int):
+    """Rows for the first ``n`` submissions of a full run or a --checkpoint file, summarised per mode."""
+    from eval.run_benchmark import summarise
+    path = results_path or (HERE / "results" / "checkpoint_groq_qwen3.8-27b.json")
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text())
+    if "results" in data:
+        rows = {m: data["results"][m]["rows"] for m in ("single", "multi") if m in data["results"]}
+    else:
+        rows = data.get("rows", {})
+    want = [s["id"] for s in subs][:n]
+    by_mode = {m: {r["id"]: r for r in rows.get(m, [])} for m in ("single", "multi")}
+    if not all(i in by_mode["single"] and i in by_mode["multi"] for i in want):
+        return None
+    ms = summarise([by_mode["single"][i] for i in want])
+    mm = summarise([by_mode["multi"][i] for i in want])
+    return path.name, data.get("llm_backend", ""), ms, mm
+
+
 def check_all(results_path: Path | None) -> list[Claim]:
     out: list[Claim] = []
     add = lambda *a: out.append(Claim(*a))  # noqa: E731
@@ -143,10 +163,12 @@ def check_all(results_path: Path | None) -> list[Claim]:
     # ---- Pipeline ---------------------------------------------------------
     gathers = re.findall(r"asyncio\.gather\((.*?)\n\s*\)", orch_src, re.DOTALL)
     critic_parallel = any("critic" in g.lower() and "defender" in g.lower() for g in gathers)
-    add("Fig. 1, III-C", "Critic and Defender run in parallel", "PASS" if critic_parallel else "FAIL",
-        "Critic and Defender share one asyncio.gather" if critic_parallel else
-        "since PR #2 the Critic runs first and its review feeds the Defender and classifier, which then run "
-        "in parallel (Critic -> Defender || classifier -> Judge). Update Fig. 1 and the text, or the code.")
+    critic_first = "critic_review = await" in orch_src and any(
+        "defender" in g.lower() and "misconception" in g.lower() for g in gathers)
+    add("Fig. 1, III-C", "Critic runs first; the Defender and the classifier then run concurrently; the Judge runs last",
+        "PASS" if critic_first and not critic_parallel else "FAIL",
+        "orchestrator.run: Critic awaited alone, then asyncio.gather(Defender, classifier), then Judge"
+        if critic_first and not critic_parallel else f"asyncio.gather groups: {[g[:60] for g in gathers]}")
 
     add("III-D", "Single-prompt baseline configuration exists", "PASS" if 'mode == "multi"' in orch_src else "FAIL",
         "EVAL_MODE=single / eval_mode='single' runs one prompt for label + feedback")
@@ -222,12 +244,14 @@ def check_all(results_path: Path | None) -> list[Claim]:
 
     # ---- Further statements in Sections III, VI-A to VI-F ----------------
     app_src = (ROOT / "frontend-new" / "src" / "App.jsx").read_text()
-    levels = sorted(set(re.findall(r"difficulty:\s*'(\w+)'", app_src)))
+    data_js = ROOT / "frontend-new" / "src" / "data" / "problems.js"
+    catalog_src = app_src + (data_js.read_text() if data_js.exists() else "")
+    levels = sorted(set(re.findall(r"difficulty:\s*'(\w+)'", catalog_src)))
     add("Table II", "Problems span easy, medium and hard levels",
         "PASS" if {"Easy", "Medium", "Hard"} <= set(levels) else "FAIL",
-        f"difficulty levels in frontend-new/src/App.jsx: {levels}")
-    n_front = len(re.findall(r"starterCode:", app_src))
-    n_desc = len(re.findall(r"\n    description:", app_src))
+        f"difficulty levels in the frontend problem list: {levels}")
+    n_front = len(re.findall(r"starterCode:", catalog_src))
+    n_desc = len(re.findall(r"\n\s+description:", catalog_src))
     add("III-E", "Each question has a problem description and starter code edited in the Monaco Editor",
         "PASS" if n_front and n_front == n_desc and "MonacoEditor" in app_src else "FAIL",
         f"{n_desc} problems with description, {n_front} with starterCode, Monaco editor component used")
@@ -277,62 +301,82 @@ def check_all(results_path: Path | None) -> list[Claim]:
         "PASS" if ok else "FAIL", f"valid-parentheses indexing_error submission: {tr.passed}/{tr.total} passed"
         + (f"; failing: {str(fails)[:120]}" if fails else "") if tr else "no test results")
 
-    # ---- Reported numbers -------------------------------------------------
-    t6 = PAPER_CLAIMS["table_vi"]
-    tp = {"loop_boundary_error": 7, "indexing_error": 8, "conditional_logic_error": 7, "algorithmic_logic_error": 7,
-          "complexity_analysis_error": 5, "initialization_error": 6, "other_unspecified": 5}
-    implied_acc = sum(tp.values()) / 50
-    add("Table V vs Table VI", "Classification accuracy 90.00% (Table V row 1, Table VI) and multi-agent accuracy 80% (Table V row 2)",
-        "FAIL", f"Table VI's precision/recall imply {sum(tp.values())}/50 correct = {implied_acc:.0%} (macro F1 "
-        f"{sum(v[2] for v in t6.values()) / 7:.2%}), which cannot also be the 80% / 77% multi-agent result. "
-        "State which configuration and model Table VI is for, or make the two rows agree.")
-
+    # ---- Reported numbers (Tables 5 and 6 of camera-ready v4) ---------------
+    pcl = PAPER_CLAIMS
+    t6 = pcl["table_vi"]
     t6_macro = [sum(v[i] for v in t6.values()) / 7 for i in range(3)]
     f1_ok = all(abs(2 * p_ * r_ / (p_ + r_) - f) < 0.001 for p_, r_, f in t6.values())
-    ok = f1_ok and [round(x, 4) for x in t6_macro] == [0.9127, 0.8988, 0.9]
-    add("Table VI", "Class-wise F1 = 2PR/(P+R) and the macro row 91.27% / 89.88% / 90.00% is the mean of the classes",
-        "PASS" if ok else "FAIL", f"macro P/R/F1 recomputed: {t6_macro[0]:.2%} / {t6_macro[1]:.2%} / {t6_macro[2]:.2%}")
+    macro_ok = all(abs(a - b) < 0.0001 for a, b in zip(t6_macro, pcl["table_vi_macro"]))
+    add("Table 6", "Class-wise F1 = 2PR/(P+R), and the macro row is the mean of the seven classes",
+        "PASS" if f1_ok and macro_ok else "FAIL",
+        f"macro P/R/F1 recomputed: {t6_macro[0]:.2%} / {t6_macro[1]:.2%} / {t6_macro[2]:.2%}; paper: "
+        + " / ".join(f"{x:.2%}" for x in pcl["table_vi_macro"]))
+    m5 = pcl["multi"]
+    same = (abs(m5["macro_precision"] - pcl["table_vi_macro"][0]) < 1e-4 and abs(m5["macro_recall"] - pcl["table_vi_macro"][1]) < 1e-4
+            and abs(m5["macro_f1"] - pcl["table_vi_macro"][2]) < 1e-4)
+    add("Table 5 vs Table 6", "Table 5's classification row (multi-agent) and Table 6's macro row are the same run",
+        "PASS" if same else "FAIL", f"both give macro P / R / F1 {m5['macro_precision']:.2%} / {m5['macro_recall']:.2%} / {m5['macro_f1']:.2%}")
+    add("VI-G vs Tables 5-6", "50 controlled submissions were prepared; the tables report n = 34", "WARN",
+        "Table 5's caption states n = 34 and Table 6 gives n per class, so the tables are self-consistent; the "
+        "text describes the 50 prepared submissions. If asked, the 34 are S01-S34 of eval/submissions.json.")
 
-    if results_path is None:
-        add("Table VI", "Class-wise precision / recall / F1 match a live run", "PENDING",
-            "no full live benchmark result saved yet")
-        add("VI-G", "Run time of each agent (Critic, Defender, classifier, Judge)", "PENDING",
-            "recorded per submission by eval/run_benchmark.py once a live run is saved")
-    if results_path is None:
-        add("Table V", "Single-prompt 70% acc / 66% F1, multi-agent 80% / 77%, 3,200 ms / 8,000 ms, 780 / 2,040 tokens",
-            "PENDING", "no full live benchmark result saved yet; run eval/run_benchmark.py with a live model")
-    else:
-        rep = json.loads(results_path.read_text())
-        rows = []
-        for mode in ("single", "multi"):
-            m, c = rep["results"][mode]["metrics"], PAPER_CLAIMS[mode]
-            rows.append(f"{mode}: acc {m['accuracy']:.0%} (paper {c['accuracy']:.0%}), F1 {m['macro_f1']:.0%} "
-                        f"(paper {c['macro_f1']:.0%}), {m['mean_latency_ms']:,.0f} ms (paper {c['mean_latency_ms']:,}), "
-                        f"{m['mean_tokens_per_submission']:,.0f} tok (paper {c['mean_tokens_per_submission']:,})")
-        ms, mm = rep["results"]["single"]["metrics"], rep["results"]["multi"]["metrics"]
-        within = all(abs(rep["results"][k]["metrics"][q] - PAPER_CLAIMS[k][q]) <= 0.05
-                     for k in ("single", "multi") for q in ("accuracy", "macro_f1"))
-        direction = mm["accuracy"] > ms["accuracy"] and mm["macro_f1"] > ms["macro_f1"]
-        add("Table V", "Multi-agent beats single-prompt on accuracy and macro F1",
-            "PASS" if direction else "FAIL", f"{results_path.name} ({rep['llm_backend']}): " + "; ".join(rows))
-        add("Table V", "Measured accuracy / F1 within 5 points of the paper's values",
-            "PASS" if within else "FAIL", "see the row above; model: " + rep["llm_backend"])
-        pc = mm["per_category"]
-        diffs = [f"{k}: F1 {pc[k]['f1']:.0%} (paper {v[2]:.0%})" for k, v in t6.items() if k in pc]
-        close = all(abs(pc[k]["f1"] - v[2]) <= 0.10 for k, v in t6.items() if k in pc)
-        add("Table VI", "Class-wise F1 of the multi-agent run within 10 points of Table VI",
-            "PASS" if close else "FAIL", "; ".join(diffs))
-        tim = mm.get("agent_timings_ms", {})
-        add("VI-G", "Run time of each agent (Critic, Defender, classifier, Judge)", "PASS" if tim else "FAIL",
-            "; ".join(f"{k} mean {v['mean']:,.0f} ms (median {v['median']:,.0f})" for k, v in tim.items())
-            or "no agent timings in the result")
+    ev = _load_eval(results_path, subs, pcl["n"])
+    if ev is None:
+        for sec, claim in (("Table 5", "Accuracy, macro F1, latency and tokens match the saved run"),
+                           ("Table 6", "Class-wise precision / recall / F1 match the saved run"),
+                           ("VI-G", "Per-stage mean times match the saved run")):
+            add(sec, claim, "PENDING", "no saved live run with enough rows")
+        return out
+    name, backend, ms, mm = ev
+    model_ok = backend == pcl["model"]
+    add("VI-G, Table 5", "All runs used Qwen3.8-27B via Groq for every agent role", "PASS" if model_ok else "FAIL",
+        f"{name}: {backend}")
+    tol = 0.0001  # paper rounds to 0.01 percentage points
+    bad, rows = [], []
+    for mode, m in (("single", ms), ("multi", mm)):
+        for q, c in pcl[mode].items():
+            meas = m[q]
+            ok_q = abs(meas - c) <= (tol if q not in ("mean_latency_ms", "mean_tokens_per_submission") else 0.5)
+            rows.append(f"{mode} {q} {meas:.4g} (paper {c:g})")
+            if not ok_q:
+                bad.append(rows[-1])
+    add("Table 5", f"Accuracy, macro P/R/F1, latency and tokens on n = {pcl['n']} match the saved run",
+        "FAIL" if bad else "PASS", ("mismatch: " + "; ".join(bad)) if bad else "; ".join(rows))
+    pc = mm["per_category"]
+    bad = [f"{k}: {pc[k]['precision']:.2%}/{pc[k]['recall']:.2%}/{pc[k]['f1']:.2%} vs paper "
+           f"{v[0]:.2%}/{v[1]:.2%}/{v[2]:.2%}" for k, v in t6.items()
+           if any(abs(pc[k][q] - v[i]) > tol for i, q in enumerate(("precision", "recall", "f1")))]
+    sup = {k: pc[k]["support"] for k in t6}
+    add("Table 6", "Class-wise precision / recall / F1 (and n per class) match the saved run",
+        "FAIL" if bad else "PASS", "; ".join(bad) if bad else f"all seven rows match; n per class {sup}")
+    tim = mm.get("agent_timings_ms", {})
+    bad = [f"{k} {tim[k]['mean']:.0f} vs {v}" for k, v in pcl["agent_timings_ms"].items()
+           if k not in tim or abs(tim[k]["mean"] - v) > 0.5]
+    add("VI-G", "Per-stage mean times (tests 33, Critic 987, Defender 1,423, classifier 1,033, Judge 860 ms)",
+        "FAIL" if bad else "PASS", "; ".join(bad) if bad else
+        "; ".join(f"{k} {v['mean']:,.0f} ms (median {v['median']:,.0f})" for k, v in tim.items()))
+    full = _load_eval(results_path, subs, len(subs))
+    if full is not None:
+        _, _, fs, fm = full
+        add("Tables 5-6 vs all 50", f"The n = {pcl['n']} results hold for the full set of {len(subs)} submissions",
+            "WARN" if abs(fm["accuracy"] - mm["accuracy"]) > 0.02 or abs(fs["accuracy"] - ms["accuracy"]) > 0.02 else "PASS",
+            f"all {len(subs)}: multi {fm['accuracy']:.2%} acc / {fm['macro_f1']:.2%} F1 / {fm['mean_latency_ms']:,.0f} ms / "
+            f"{fm['mean_tokens_per_submission']:,.0f} tok; single {fs['accuracy']:.2%} / {fs['macro_f1']:.2%} / "
+            f"{fs['mean_latency_ms']:,.0f} ms / {fs['mean_tokens_per_submission']:,.0f} tok "
+            f"(paper, n = {pcl['n']}: multi {m5['accuracy']:.2%} / {m5['macro_f1']:.2%}, single "
+            f"{pcl['single']['accuracy']:.2%} / {pcl['single']['macro_f1']:.2%})")
+    ratio_t = mm["mean_tokens_per_submission"] / ms["mean_tokens_per_submission"]
+    ratio_l = mm["mean_latency_ms"] / ms["mean_latency_ms"]
+    add("VI-G, VII", "Multi-agent uses about five times the tokens at about 4.8 times the latency",
+        "PASS" if 4.5 <= ratio_t <= 5.5 and abs(ratio_l - 4.8) < 0.1 else "FAIL",
+        f"tokens x{ratio_t:.2f}, latency x{ratio_l:.2f}")
     return out
 
 
 def to_markdown(claims: list[Claim], results_path: Path | None) -> str:
     counts = {s: sum(c.status == s for c in claims) for s in ("PASS", "WARN", "FAIL", "PENDING")}
     lines = ["# Paper claims vs repository", "",
-             f"Benchmark result used: `{results_path.name if results_path else 'none'}`. "
+             f"Paper: camera-ready v4. Benchmark data: `{results_path.name if results_path else 'eval/results/checkpoint_groq_qwen3.8-27b.json (first 34 submissions)'}`. "
              + ", ".join(f"{k}: {v}" for k, v in counts.items()), "",
              "| # | Section | Claim | Status | Evidence |", "|---|---|---|---|---|"]
     for i, c in enumerate(claims, 1):
