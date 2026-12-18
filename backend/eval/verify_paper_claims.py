@@ -222,12 +222,14 @@ def check_all(results_path: Path | None) -> list[Claim]:
 
     # ---- Further statements in Sections III, VI-A to VI-F ----------------
     app_src = (ROOT / "frontend-new" / "src" / "App.jsx").read_text()
-    levels = sorted(set(re.findall(r"difficulty:\s*'(\w+)'", app_src)))
+    data_js = ROOT / "frontend-new" / "src" / "data" / "problems.js"
+    catalog_src = app_src + (data_js.read_text() if data_js.exists() else "")
+    levels = sorted(set(re.findall(r"difficulty:\s*'(\w+)'", catalog_src)))
     add("Table II", "Problems span easy, medium and hard levels",
         "PASS" if {"Easy", "Medium", "Hard"} <= set(levels) else "FAIL",
-        f"difficulty levels in frontend-new/src/App.jsx: {levels}")
-    n_front = len(re.findall(r"starterCode:", app_src))
-    n_desc = len(re.findall(r"\n    description:", app_src))
+        f"difficulty levels in the frontend problem list: {levels}")
+    n_front = len(re.findall(r"starterCode:", catalog_src))
+    n_desc = len(re.findall(r"\n\s+description:", catalog_src))
     add("III-E", "Each question has a problem description and starter code edited in the Monaco Editor",
         "PASS" if n_front and n_front == n_desc and "MonacoEditor" in app_src else "FAIL",
         f"{n_desc} problems with description, {n_front} with starterCode, Monaco editor component used")
