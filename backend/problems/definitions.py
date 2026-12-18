@@ -203,6 +203,11 @@ TEST_CASES.update({
         {"test_id": 1, "args": [[1, 3, -1, -3, 5, 3, 6, 7], 3], "expected": [3, 3, 5, 5, 6, 7]},
         {"test_id": 2, "args": [[4, 2, 12], 1], "expected": [4, 2, 12]},
     ],
+    "task_scheduler": [
+        {"test_id": 1, "args": [["A", "A", "A", "B", "B", "B"], 2], "expected": 8},
+        {"test_id": 2, "args": [["A", "A", "A", "B", "B", "B"], 0], "expected": 6},
+        {"test_id": 3, "args": [["A", "A", "A", "A", "A", "A", "B", "C", "D", "E", "F", "G"], 2], "expected": 16},
+    ],
     "binary_search": [
         {"test_id": 1, "args": [[-5, 0, 4, 9], 4], "expected": 2},
         {"test_id": 2, "args": [[1, 3, 7], 2], "expected": -1},
@@ -365,6 +370,7 @@ _NEW_PROBLEM_METADATA: dict[str, dict[str, Any]] = {
     "implement_queue": {"title": "Implement a Queue", "entrypoint": "Queue", "category": "Queues", "difficulty": "Easy", "kind": "design"},
     "first_non_repeating_stream": {"title": "First Non-Repeating Character in a Stream", "entrypoint": "first_non_repeating", "category": "Queues", "difficulty": "Medium"},
     "sliding_window_maximum": {"title": "Sliding Window Maximum", "entrypoint": "max_sliding_window", "category": "Queues", "difficulty": "Hard"},
+    "task_scheduler": {"title": "Task Scheduler", "entrypoint": "least_interval", "category": "Queues", "difficulty": "Medium"},
     "binary_search": {"title": "Binary Search", "entrypoint": "binary_search", "category": "Searching and Sorting", "difficulty": "Easy"},
     "merge_sorted_arrays": {"title": "Merge Sorted Arrays", "entrypoint": "merge_sorted", "category": "Searching and Sorting", "difficulty": "Easy"},
     "sort_colors": {"title": "Sort Three Values", "entrypoint": "sort_three_values", "category": "Searching and Sorting", "difficulty": "Medium", "mutates_argument": 0},

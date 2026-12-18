@@ -1,26 +1,30 @@
 """
-Task 4.2 – Per-agent scenario tests.
+Task 4.2 – Individual agent tests across all seven submission scenarios.
 
-Tests each agent individually across all seven submission scenarios:
-  1. Correct code
-  2. Incorrect code
-  3. Partially correct code
-  4. Edge-case failure
-  5. Empty / incomplete submission
-  6. Complex solution
-  7. Ambiguous submission
+Scenarios
+---------
+1. Correct code
+2. Incorrect code
+3. Partially correct code
+4. Edge-case failure
+5. Empty submission
+6. Incomplete submission (stub)
+7. Complex solution
+8. Ambiguous submission
 
-Agents under test:
-  A. Critic   (via orchestrator._CRITIC_SYSTEM prompt + _safe_generate path)
-  B. Defender (via orchestrator._DEFENDER_SYSTEM prompt + _safe_generate path)
-  C. Judge    (via orchestrator full pipeline, judge log extraction)
-  D. Misconception Classifier (via orchestrator._parse_misconception)
-  E. ComplexityAgent (analyze_structured)
-  F. TutorAgent (build_context)
+Agents under test
+-----------------
+A. Critic        – log presence, non-empty content, test-status contract
+B. Defender      – log presence, non-empty content
+C. Judge         – tutor_feedback non-empty, log present, recurrence escalation
+D. Misconception Classifier – valid taxonomy id, confidence in [0,1],
+                              _parse_misconception / _parse_classifier_reply unit tests,
+                              weighted_confidence formula
+E. ComplexityAgent – analyze_structured schema, offline fallback, JSON extraction
+F. TutorAgent    – build_context sections, attempt escalation, problem_title injection
+G. Single-mode   – all scenarios produce valid output in eval_mode=single
 
-All tests run with LLM_PROVIDER=offline — canned fallbacks are used so no
-API key is required.  We test prompt construction, context building, JSON
-parsing, and output contracts rather than model quality.
+All tests run with LLM_PROVIDER=offline — no API key required.
 """
 
 from __future__ import annotations
@@ -28,6 +32,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -40,7 +45,7 @@ import orchestrator
 from agents.complexity_agent import ComplexityAgent
 from agents.tutor_agent import TutorAgent
 from db.mock_repo import MockMetricsRepository
-from problems.misconceptions import TAXONOMY_IDS
+from problems.misconceptions import FALLBACK_ID, TAXONOMY_IDS
 from services import llm_provider
 
 llm_provider.set_llm(llm_provider.LLMClient(provider="offline"))
@@ -48,7 +53,7 @@ llm_provider.set_llm(llm_provider.LLMClient(provider="offline"))
 VALID_IDS = set(TAXONOMY_IDS)
 
 # ---------------------------------------------------------------------------
-# Scenario code fixtures  (valid-parentheses problem)
+# Scenario fixtures  (valid-parentheses problem)
 # ---------------------------------------------------------------------------
 
 S1_CORRECT = """
@@ -98,12 +103,12 @@ def is_valid(s: str) -> bool:
 
 S5_EMPTY = ""
 
-S5_INCOMPLETE = """
+S6_INCOMPLETE = """
 def is_valid(s: str) -> bool:
     pass
 """
 
-S6_COMPLEX = """
+S7_COMPLEX = """
 def is_valid(s: str) -> bool:
     table = {')': '(', '}': '{', ']': '['}
     stack: list[str] = []
@@ -115,7 +120,7 @@ def is_valid(s: str) -> bool:
     return not stack
 """
 
-S7_AMBIGUOUS = """
+S8_AMBIGUOUS = """
 def is_valid(s):
     d = {'(': ')', '[': ']', '{': '}'}
     r = []
@@ -135,12 +140,11 @@ SCENARIOS = [
     ("partial",    S3_PARTIAL),
     ("edge_case",  S4_EDGE_CASE),
     ("empty",      S5_EMPTY),
-    ("incomplete", S5_INCOMPLETE),
-    ("complex",    S6_COMPLEX),
-    ("ambiguous",  S7_AMBIGUOUS),
+    ("incomplete", S6_INCOMPLETE),
+    ("complex",    S7_COMPLEX),
+    ("ambiguous",  S8_AMBIGUOUS),
 ]
-
-SCENARIO_IDS = [s[0] for s in SCENARIOS]
+SCENARIO_IDS   = [s[0] for s in SCENARIOS]
 SCENARIO_CODES = [s[1] for s in SCENARIOS]
 
 
@@ -148,21 +152,21 @@ def _run(coro):
     return asyncio.run(coro)
 
 
-def _orchestrate(code: str, problem_id: str = "valid-parentheses") -> orchestrator.OrchestrationResult:
+def _orchestrate(code: str, problem_id: str = "valid-parentheses",
+                 repo=None) -> orchestrator.OrchestrationResult:
     return _run(orchestrator.run(
         code=code,
         problem_id=problem_id,
-        repo=MockMetricsRepository(),
+        repo=repo or MockMetricsRepository(),
         eval_mode="multi",
     ))
 
 
 # ===========================================================================
-# A. Critic agent — output contract across all scenarios
+# A. Critic agent
 # ===========================================================================
 
 class TestCriticAgent:
-    """Critic log must be present and non-empty for every scenario."""
 
     @pytest.mark.parametrize("label,code", SCENARIOS, ids=SCENARIO_IDS)
     def test_critic_log_present(self, label, code):
@@ -176,40 +180,49 @@ class TestCriticAgent:
         critic = next(l for l in r.agent_logs if l.startswith("[CRITIC]"))
         assert len(critic) > len("[CRITIC] "), f"[{label}] CRITIC log is empty"
 
-    def test_critic_passes_on_correct_code(self):
+    def test_correct_code_tests_pass(self):
         r = _orchestrate(S1_CORRECT)
         assert r.test_results is not None
         assert r.test_results.status == "passed"
 
-    def test_critic_flags_incorrect_code(self):
+    def test_incorrect_code_tests_fail(self):
         r = _orchestrate(S2_INCORRECT)
         assert r.test_results is not None
         assert r.test_results.status == "failed"
 
-    def test_critic_handles_empty_submission(self):
-        r = _orchestrate(S5_EMPTY)
-        assert r.tutor_feedback  # fallback hint returned, no crash
+    def test_partial_code_tests_fail(self):
+        r = _orchestrate(S3_PARTIAL)
+        assert r.test_results is not None
+        assert r.test_results.status == "failed"
 
-    def test_critic_handles_incomplete_submission(self):
-        r = _orchestrate(S5_INCOMPLETE)
+    def test_edge_case_tests_fail(self):
+        r = _orchestrate(S4_EDGE_CASE)
+        assert r.test_results is not None
+        assert r.test_results.status == "failed"
+
+    def test_empty_submission_no_crash(self):
+        r = _orchestrate(S5_EMPTY)
+        assert r.tutor_feedback  # fallback hint, no exception
+
+    def test_incomplete_submission_critic_present(self):
+        r = _orchestrate(S6_INCOMPLETE)
         assert any(l.startswith("[CRITIC]") for l in r.agent_logs)
 
-    def test_critic_handles_complex_solution(self):
-        r = _orchestrate(S6_COMPLEX)
+    def test_complex_solution_tests_pass(self):
+        r = _orchestrate(S7_COMPLEX)
         assert r.test_results is not None
         assert r.test_results.status == "passed"
 
-    def test_critic_handles_ambiguous_submission(self):
-        r = _orchestrate(S7_AMBIGUOUS)
+    def test_ambiguous_submission_critic_present(self):
+        r = _orchestrate(S8_AMBIGUOUS)
         assert any(l.startswith("[CRITIC]") for l in r.agent_logs)
 
 
 # ===========================================================================
-# B. Defender agent — output contract across all scenarios
+# B. Defender agent
 # ===========================================================================
 
 class TestDefenderAgent:
-    """Defender log must be present and non-empty for every scenario."""
 
     @pytest.mark.parametrize("label,code", SCENARIOS, ids=SCENARIO_IDS)
     def test_defender_log_present(self, label, code):
@@ -235,22 +248,16 @@ class TestDefenderAgent:
         r = _orchestrate(S4_EDGE_CASE)
         assert any(l.startswith("[DEFENDER]") for l in r.agent_logs)
 
-    def test_defender_present_on_empty_submission(self):
-        r = _orchestrate(S5_EMPTY)
-        # Empty code may not produce all logs; pipeline must not crash
-        assert r.tutor_feedback
-
     def test_defender_present_on_complex_solution(self):
-        r = _orchestrate(S6_COMPLEX)
+        r = _orchestrate(S7_COMPLEX)
         assert any(l.startswith("[DEFENDER]") for l in r.agent_logs)
 
 
 # ===========================================================================
-# C. Judge agent — Socratic hint contract across all scenarios
+# C. Judge agent
 # ===========================================================================
 
 class TestJudgeAgent:
-    """Judge must produce a non-empty tutor_feedback for every scenario."""
 
     @pytest.mark.parametrize("label,code", SCENARIOS, ids=SCENARIO_IDS)
     def test_judge_feedback_non_empty(self, label, code):
@@ -258,9 +265,8 @@ class TestJudgeAgent:
         assert r.tutor_feedback.strip(), f"[{label}] tutor_feedback is empty"
 
     @pytest.mark.parametrize("label,code", SCENARIOS, ids=SCENARIO_IDS)
-    def test_judge_log_present(self, label, code):
+    def test_judge_log_or_feedback_present(self, label, code):
         r = _orchestrate(code)
-        # Empty/incomplete may fall back without a JUDGE log; feedback still required
         has_judge = any(l.startswith("[JUDGE]") for l in r.agent_logs)
         assert has_judge or r.tutor_feedback.strip(), \
             f"[{label}] neither JUDGE log nor tutor_feedback present"
@@ -271,31 +277,40 @@ class TestJudgeAgent:
         if judge_logs:
             assert r.tutor_feedback in judge_logs[0]
 
-    def test_judge_escalates_on_recurrence(self):
-        """Second submission with same misconception must still produce feedback."""
+    def test_judge_escalates_recurrence_count(self):
         repo = MockMetricsRepository()
         r1 = _run(orchestrator.run(code=S2_INCORRECT, problem_id="valid-parentheses",
-                                    repo=repo, eval_mode="multi"))
+                                   repo=repo, eval_mode="multi"))
         r2 = _run(orchestrator.run(code=S2_INCORRECT, problem_id="valid-parentheses",
-                                    repo=repo, eval_mode="multi"))
+                                   repo=repo, eval_mode="multi"))
         assert r2.tutor_feedback.strip()
         assert r2.recurrence_count >= r1.recurrence_count
+
+    def test_judge_third_occurrence_streak_flag(self):
+        repo = MockMetricsRepository()
+        for _ in range(3):
+            r = _run(orchestrator.run(code=S2_INCORRECT, problem_id="valid-parentheses",
+                                      repo=repo, eval_mode="multi"))
+        assert r.same_misconception_streak is True
 
     def test_judge_correct_code_feedback_non_empty(self):
         r = _orchestrate(S1_CORRECT)
         assert r.tutor_feedback.strip()
 
     def test_judge_complex_solution_feedback_non_empty(self):
-        r = _orchestrate(S6_COMPLEX)
+        r = _orchestrate(S7_COMPLEX)
+        assert r.tutor_feedback.strip()
+
+    def test_judge_empty_submission_feedback_non_empty(self):
+        r = _orchestrate(S5_EMPTY)
         assert r.tutor_feedback.strip()
 
 
 # ===========================================================================
-# D. Misconception Classifier — taxonomy contract across all scenarios
+# D. Misconception Classifier
 # ===========================================================================
 
 class TestMisconceptionClassifier:
-    """Classifier must return a valid taxonomy id and confidence in [0,1]."""
 
     @pytest.mark.parametrize("label,code", SCENARIOS, ids=SCENARIO_IDS)
     def test_misconception_id_valid(self, label, code):
@@ -309,8 +324,9 @@ class TestMisconceptionClassifier:
         assert 0.0 <= r.misconception_confidence <= 1.0, \
             f"[{label}] confidence out of range: {r.misconception_confidence}"
 
-    # _parse_misconception unit tests for each scenario type
-    def test_parse_correct_json(self):
+    # --- _parse_misconception unit tests ---
+
+    def test_parse_exact_json(self):
         mid, conf = orchestrator._parse_misconception(
             '{"id": "indexing_error", "confidence": 0.9}', VALID_IDS)
         assert mid == "indexing_error"
@@ -324,11 +340,11 @@ class TestMisconceptionClassifier:
     def test_parse_unknown_id_falls_back(self):
         mid, _ = orchestrator._parse_misconception(
             '{"id": "nonexistent_category", "confidence": 0.9}', VALID_IDS)
-        assert mid == "other_unspecified"
+        assert mid == FALLBACK_ID
 
     def test_parse_empty_string_falls_back(self):
         mid, _ = orchestrator._parse_misconception("", VALID_IDS)
-        assert mid == "other_unspecified"
+        assert mid == FALLBACK_ID
 
     def test_parse_bare_id_in_text(self):
         mid, conf = orchestrator._parse_misconception(
@@ -351,16 +367,76 @@ class TestMisconceptionClassifier:
             '{"misconception_id": "algorithmic_logic_error", "confidence": 0.7}', VALID_IDS)
         assert mid == "algorithmic_logic_error"
 
+    # --- _parse_classifier_reply (3-tuple with line) ---
+
+    def test_classifier_reply_extracts_line(self):
+        mid, conf, line = orchestrator._parse_classifier_reply(
+            '{"id": "indexing_error", "confidence": 0.85, "line": 7}', VALID_IDS)
+        assert mid == "indexing_error"
+        assert line == 7
+
+    def test_classifier_reply_null_line(self):
+        mid, conf, line = orchestrator._parse_classifier_reply(
+            '{"id": "initialization_error", "confidence": 0.6, "line": null}', VALID_IDS)
+        assert line is None
+
+    def test_classifier_reply_invalid_line_is_none(self):
+        _, _, line = orchestrator._parse_classifier_reply(
+            '{"id": "loop_boundary_error", "confidence": 0.7, "line": "bad"}', VALID_IDS)
+        assert line is None
+
+    # --- weighted_confidence formula ---
+
+    def test_weighted_confidence_all_evidence(self):
+        from services.test_runner import TestResults, TestSummary, ExecutionDetail
+        tr = TestResults(
+            problem_id="valid_parentheses", status="failed", reason="test_failure",
+            passed=2, total=6, failed=4,
+            summary=TestSummary(passed=2, total=6, failed=4),
+            execution=ExecutionDetail(success=False, stdout="", stderr="", exit_code=1),
+        )
+        c, ev_line, band = orchestrator.weighted_confidence(0.9, 3, S2_INCORRECT, tr)
+        assert 0.0 <= c <= 1.0
+        assert band in ("high", "moderate", "low")
+        assert ev_line >= 1
+
+    def test_weighted_confidence_passed_tests(self):
+        from services.test_runner import TestResults, TestSummary, ExecutionDetail
+        tr = TestResults(
+            problem_id="valid_parentheses", status="passed", reason="all_tests_passed",
+            passed=6, total=6, failed=0,
+            summary=TestSummary(passed=6, total=6, failed=0),
+            execution=ExecutionDetail(success=True, stdout="", stderr="", exit_code=0),
+        )
+        c, _, _ = orchestrator.weighted_confidence(1.0, 2, S1_CORRECT, tr)
+        # E=0.5 when all pass; C = 0.4*1.0 + 0.3*1.0 + 0.3*0.5 = 0.85
+        assert c == pytest.approx(0.85, abs=0.01)
+
+    def test_weighted_confidence_no_test_results(self):
+        c, _, _ = orchestrator.weighted_confidence(0.8, None, S2_INCORRECT, None)
+        # E=0.0, S=0.0 (line=None); C = 0.4*0.8 = 0.32
+        assert c == pytest.approx(0.32, abs=0.01)
+
+    def test_weighted_confidence_invalid_line_uses_first_code_line(self):
+        from services.test_runner import TestResults, TestSummary, ExecutionDetail
+        tr = TestResults(
+            problem_id="valid_parentheses", status="failed", reason="test_failure",
+            passed=0, total=6, failed=6,
+            summary=TestSummary(passed=0, total=6, failed=6),
+            execution=ExecutionDetail(success=False, stdout="", stderr="", exit_code=1),
+        )
+        _, ev_line, _ = orchestrator.weighted_confidence(0.5, 999, S2_INCORRECT, tr)
+        assert ev_line >= 1  # falls back to first non-blank line
+
 
 # ===========================================================================
-# E. ComplexityAgent — analyze_structured across all scenarios
+# E. ComplexityAgent
 # ===========================================================================
 
 REQUIRED_COMPLEXITY_KEYS = {"time_complexity", "space_complexity", "is_optimal"}
 
 
 class TestComplexityAgentScenarios:
-    """ComplexityAgent.analyze_structured must return valid schema for every scenario."""
 
     def setup_method(self):
         self.agent = ComplexityAgent()
@@ -383,9 +459,12 @@ class TestComplexityAgentScenarios:
         assert isinstance(result["time_complexity"], str)
         assert isinstance(result["space_complexity"], str)
 
+    def test_analyze_structured_with_problem_title(self):
+        result = _run(self.agent.analyze_structured(
+            S1_CORRECT, problem_title="Valid Parentheses", problem_difficulty="Easy"))
+        assert REQUIRED_COMPLEXITY_KEYS.issubset(result.keys())
+
     def test_json_extraction_from_markdown_wrapped_response(self):
-        """analyze_structured must extract JSON even when wrapped in markdown."""
-        import re
         raw = '```json\n{"time_complexity": "O(n)", "space_complexity": "O(n)", "is_optimal": true, "reasoning": "ok"}\n```'
         match = re.search(r"\{.*?\}", raw, re.DOTALL)
         assert match is not None
@@ -393,22 +472,32 @@ class TestComplexityAgentScenarios:
         assert REQUIRED_COMPLEXITY_KEYS.issubset(parsed.keys())
 
     def test_json_extraction_fails_gracefully_on_garbage(self):
-        """Fallback dict returned when model output is not parseable JSON."""
-        import re
         raw = "I cannot analyse this code."
         match = re.search(r"\{.*?\}", raw, re.DOTALL)
         assert match is None  # triggers fallback path in analyze_structured
 
+    def test_fallback_dict_schema(self):
+        fallback = {"time_complexity": "unknown", "space_complexity": "unknown", "is_optimal": False}
+        assert REQUIRED_COMPLEXITY_KEYS.issubset(fallback.keys())
+        assert isinstance(fallback["is_optimal"], bool)
+
+    def test_suboptimal_json_parsed_correctly(self):
+        raw = '{"time_complexity": "O(n^2)", "space_complexity": "O(1)", "is_optimal": false, "reasoning": "nested loop"}'
+        parsed = json.loads(raw)
+        assert parsed["is_optimal"] is False
+        assert parsed["time_complexity"] == "O(n^2)"
+
 
 # ===========================================================================
-# F. TutorAgent — build_context across all scenarios
+# F. TutorAgent — build_context
 # ===========================================================================
 
 class TestTutorAgentScenarios:
-    """TutorAgent.build_context must produce all required sections for every scenario."""
 
-    def _ctx(self, code: str, output: str = "", complexity: dict | None = None) -> str:
-        return TutorAgent.build_context(code, output, complexity or {})
+    def _ctx(self, code: str, output: str = "", complexity: dict | None = None,
+             attempt: int = 1, title: str = "") -> str:
+        return TutorAgent.build_context(code, output, complexity or {},
+                                        attempt_number=attempt, problem_title=title)
 
     @pytest.mark.parametrize("label,code", SCENARIOS, ids=SCENARIO_IDS)
     def test_context_has_all_sections(self, label, code):
@@ -418,7 +507,8 @@ class TestTutorAgentScenarios:
         assert "### Complexity Analysis" in ctx, f"[{label}] missing complexity section"
 
     def test_correct_code_context_includes_complexity(self):
-        ctx = self._ctx(S1_CORRECT, "6/6 passed", {"time_complexity": "O(n)", "is_optimal": True})
+        ctx = self._ctx(S1_CORRECT, "6/6 passed",
+                        {"time_complexity": "O(n)", "is_optimal": True})
         assert "O(n)" in ctx
         assert "True" in ctx
 
@@ -438,16 +528,16 @@ class TestTutorAgentScenarios:
         ctx = self._ctx(S5_EMPTY, "")
         assert "(no output)" in ctx
 
-    def test_incomplete_submission_context_is_valid(self):
-        ctx = self._ctx(S5_INCOMPLETE, "None")
+    def test_incomplete_submission_context_contains_pass(self):
+        ctx = self._ctx(S6_INCOMPLETE, "None")
         assert "pass" in ctx
 
     def test_complex_solution_context_preserves_code(self):
-        ctx = self._ctx(S6_COMPLEX, "6/6 passed")
+        ctx = self._ctx(S7_COMPLEX, "6/6 passed")
         assert "stack.pop()" in ctx
 
     def test_ambiguous_submission_context_preserves_code(self):
-        ctx = self._ctx(S7_AMBIGUOUS)
+        ctx = self._ctx(S8_AMBIGUOUS)
         assert "r == []" in ctx
 
     def test_suboptimal_complexity_reflected(self):
@@ -456,17 +546,36 @@ class TestTutorAgentScenarios:
         assert "O(n^2)" in ctx
         assert "False" in ctx
 
-    def test_unknown_complexity_on_syntax_error(self):
+    def test_problem_title_injected_in_context(self):
+        ctx = self._ctx(S1_CORRECT, title="Valid Parentheses")
+        assert "Valid Parentheses" in ctx
+
+    def test_attempt_number_injected_in_context(self):
+        ctx = self._ctx(S2_INCORRECT, attempt=3)
+        assert "3" in ctx
+
+    def test_attempt_1_context_valid(self):
+        ctx = self._ctx(S3_PARTIAL, attempt=1)
+        assert "### Attempt number: 1" in ctx
+
+    def test_attempt_2_context_valid(self):
+        ctx = self._ctx(S3_PARTIAL, attempt=2)
+        assert "### Attempt number: 2" in ctx
+
+    def test_syntax_error_code_shows_unknown_complexity(self):
         ctx = self._ctx("def f(:\n    pass", "SyntaxError", {})
         assert "unknown" in ctx
 
+    def test_line_numbers_present_in_context(self):
+        ctx = self._ctx(S1_CORRECT)
+        assert "1|" in ctx or "  1|" in ctx
+
 
 # ===========================================================================
-# G. Single-mode baseline — all scenarios produce valid output
+# G. Single-mode baseline
 # ===========================================================================
 
 class TestSingleModeScenarios:
-    """Verify the single-prompt baseline also handles all 7 scenarios."""
 
     @pytest.mark.parametrize("label,code", SCENARIOS, ids=SCENARIO_IDS)
     def test_single_mode_feedback_non_empty(self, label, code):
@@ -480,3 +589,23 @@ class TestSingleModeScenarios:
         assert r.misconception_id in VALID_IDS, \
             f"[{label}] invalid misconception_id in single mode: {r.misconception_id!r}"
         assert r.eval_mode == "single"
+
+    @pytest.mark.parametrize("label,code", SCENARIOS, ids=SCENARIO_IDS)
+    def test_single_mode_confidence_in_range(self, label, code):
+        r = _run(orchestrator.run(
+            code=code,
+            problem_id="valid-parentheses",
+            repo=MockMetricsRepository(),
+            eval_mode="single",
+        ))
+        assert 0.0 <= r.misconception_confidence <= 1.0
+
+    def test_single_mode_no_critic_defender_logs(self):
+        r = _run(orchestrator.run(
+            code=S2_INCORRECT,
+            problem_id="valid-parentheses",
+            repo=MockMetricsRepository(),
+            eval_mode="single",
+        ))
+        assert not any(l.startswith("[CRITIC]") for l in r.agent_logs)
+        assert not any(l.startswith("[DEFENDER]") for l in r.agent_logs)

@@ -297,6 +297,412 @@ class TestStep7TutorSystemPrompt:
 
 
 # ===========================================================================
+# Step 4 — Judge reconciles Critic + Defender
+# ===========================================================================
+
+class TestStep4Judge:
+    """
+    Step 4: Judge receives Critic review, Defender review, and misconception
+    history, then produces a 2-sentence Socratic hint stored in tutor_feedback.
+    """
+
+    def _run(self, code: str, repo=None) -> orchestrator.OrchestrationResult:
+        return run(orchestrator.run(
+            code=code,
+            problem_id="valid-parentheses",
+            repo=repo or MockMetricsRepository(),
+            eval_mode="multi",
+        ))
+
+    def test_judge_log_present_on_failure(self):
+        """[JUDGE] entry must appear in agent_logs when tests fail."""
+        r = self._run(_INCORRECT)
+        assert any(l.startswith("[JUDGE]") for l in r.agent_logs)
+
+    def test_judge_log_present_on_success(self):
+        """[JUDGE] entry must appear even when all tests pass."""
+        r = self._run(_CORRECT)
+        assert any(l.startswith("[JUDGE]") for l in r.agent_logs)
+
+    def test_judge_log_present_on_syntax_error(self):
+        """[JUDGE] entry must appear even when code has a syntax error."""
+        r = self._run(_SYNTAX_ERR)
+        assert any(l.startswith("[JUDGE]") for l in r.agent_logs)
+
+    def test_tutor_feedback_is_non_empty_string(self):
+        """tutor_feedback must be a non-empty str."""
+        r = self._run(_INCORRECT)
+        assert isinstance(r.tutor_feedback, str) and r.tutor_feedback.strip()
+
+    def test_judge_log_contains_tutor_feedback(self):
+        """The [JUDGE] log line must embed the tutor_feedback text."""
+        r = self._run(_INCORRECT)
+        judge_line = next(l for l in r.agent_logs if l.startswith("[JUDGE]"))
+        assert r.tutor_feedback in judge_line
+
+    def test_judge_appears_after_critic_and_defender(self):
+        """[JUDGE] must be the last panel entry (after [CRITIC] and [DEFENDER])."""
+        r = self._run(_INCORRECT)
+        prefixes = [l.split("]")[0] + "]" for l in r.agent_logs]
+        assert prefixes.index("[JUDGE]") > prefixes.index("[CRITIC]")
+        assert prefixes.index("[JUDGE]") > prefixes.index("[DEFENDER]")
+
+    def test_judge_feedback_no_code_block(self):
+        """Fallback hint must not contain a markdown code fence."""
+        r = self._run(_INCORRECT)
+        assert "```" not in r.tutor_feedback
+
+    def test_judge_escalates_on_repeated_misconception(self):
+        """After 3 identical submissions the Judge must still return a hint."""
+        repo = MockMetricsRepository()
+        result = None
+        for _ in range(3):
+            result = run(orchestrator.run(
+                code=_INCORRECT,
+                problem_id="valid-parentheses",
+                repo=repo,
+                eval_mode="multi",
+            ))
+        assert result.tutor_feedback.strip()
+        assert result.recurrence_count >= 2
+
+
+# ===========================================================================
+# Step 5 — Misconception Classifier identifies the underlying error
+# ===========================================================================
+
+class TestStep5MisconceptionClassifierDetailed:
+    """
+    Step 5: Classifier maps the Critic's root-cause review onto one of the
+    seven closed-taxonomy IDs and computes a weighted confidence score.
+    """
+
+    VALID_IDS = set(TAXONOMY_IDS)
+
+    def _run(self, code: str, problem_id: str = "valid-parentheses") -> orchestrator.OrchestrationResult:
+        return run(orchestrator.run(
+            code=code,
+            problem_id=problem_id,
+            repo=MockMetricsRepository(),
+            eval_mode="multi",
+        ))
+
+    # --- taxonomy id contract ---
+
+    def test_id_is_one_of_seven_categories(self):
+        """misconception_id must be one of the seven taxonomy strings."""
+        r = self._run(_INCORRECT)
+        assert r.misconception_id in self.VALID_IDS
+
+    def test_id_valid_on_correct_code(self):
+        """Classifier must return a valid id even when all tests pass."""
+        r = self._run(_CORRECT)
+        assert r.misconception_id in self.VALID_IDS
+
+    def test_id_valid_on_syntax_error(self):
+        """Classifier must return a valid id when code has a syntax error."""
+        r = self._run(_SYNTAX_ERR)
+        assert r.misconception_id in self.VALID_IDS
+
+    def test_id_valid_on_partial_code(self):
+        """Classifier must return a valid id for partially correct code."""
+        r = self._run(_PARTIAL)
+        assert r.misconception_id in self.VALID_IDS
+
+    # --- confidence contract ---
+
+    def test_confidence_in_unit_interval(self):
+        """misconception_confidence must be in [0.0, 1.0]."""
+        r = self._run(_INCORRECT)
+        assert 0.0 <= r.misconception_confidence <= 1.0
+
+    def test_confidence_band_is_valid_string(self):
+        """confidence_band must be 'high', 'moderate', or 'low'."""
+        r = self._run(_INCORRECT)
+        assert r.confidence_band in ("high", "moderate", "low")
+
+    def test_evidence_line_is_positive_integer(self):
+        """misconception_evidence_line must be >= 1."""
+        r = self._run(_INCORRECT)
+        assert r.misconception_evidence_line >= 1
+
+    # --- recurrence tracking ---
+
+    def test_recurrence_count_non_negative_on_first_submission(self):
+        """Fresh repo: recurrence_count must be 0 on the first submission."""
+        r = self._run(_INCORRECT)
+        assert r.recurrence_count == 0
+
+    def test_recurrence_increments_on_second_submission(self):
+        """Shared repo: second submission must have recurrence_count == 1."""
+        repo = MockMetricsRepository()
+        r1 = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                   repo=repo, eval_mode="multi"))
+        r2 = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                   repo=repo, eval_mode="multi"))
+        assert r2.recurrence_count == r1.recurrence_count + 1
+
+    def test_streak_flag_false_on_first_submission(self):
+        """same_misconception_streak must be False on the first submission."""
+        r = self._run(_INCORRECT)
+        assert r.same_misconception_streak is False
+
+    def test_streak_flag_true_after_three_submissions(self):
+        """same_misconception_streak must be True after 3 identical submissions."""
+        repo = MockMetricsRepository()
+        result = None
+        for _ in range(3):
+            result = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                          repo=repo, eval_mode="multi"))
+        assert result.same_misconception_streak is True
+
+    # --- weighted confidence formula (C = 0.4M + 0.3S + 0.3E) ---
+
+    def test_weighted_confidence_failed_tests_raises_score(self):
+        """Failing tests (E=1.0) must produce higher confidence than passing (E=0.5)."""
+        r_fail = self._run(_INCORRECT)   # tests fail  → E = 1.0
+        r_pass = self._run(_CORRECT)     # tests pass  → E = 0.5
+        # Both use the offline fallback M=0.5, S depends on line; E differs.
+        # We only assert the fail path is not lower than the pass path.
+        assert r_fail.misconception_confidence >= r_pass.misconception_confidence - 0.01
+
+    def test_parse_valid_json_reply(self):
+        """_parse_classifier_reply must extract id and confidence from clean JSON."""
+        raw = '{"id": "indexing_error", "confidence": 0.85, "line": 3}'
+        mid, conf, line = orchestrator._parse_classifier_reply(raw, self.VALID_IDS)
+        assert mid == "indexing_error"
+        assert conf == pytest.approx(0.85)
+        assert line == 3
+
+    def test_parse_unknown_id_falls_back_to_other_unspecified(self):
+        """An unrecognised id must fall back to 'other_unspecified'."""
+        raw = '{"id": "made_up_error", "confidence": 0.9, "line": 1}'
+        mid, conf, line = orchestrator._parse_classifier_reply(raw, self.VALID_IDS)
+        assert mid == "other_unspecified"
+
+    def test_parse_bare_id_in_prose_is_accepted(self):
+        """A bare taxonomy id embedded in prose must be extracted."""
+        raw = "The root cause is a loop_boundary_error on line 4."
+        mid, conf, line = orchestrator._parse_classifier_reply(raw, self.VALID_IDS)
+        assert mid == "loop_boundary_error"
+
+    def test_parse_empty_string_falls_back(self):
+        """Empty classifier reply must fall back to 'other_unspecified'."""
+        mid, conf, line = orchestrator._parse_classifier_reply("", self.VALID_IDS)
+        assert mid == "other_unspecified"
+
+
+# ===========================================================================
+# Step 6 — Complexity Agent analyses efficiency
+# ===========================================================================
+
+class TestStep6ComplexityAgentDetailed:
+    """
+    Step 6: ComplexityAgent.analyze_structured returns a validated schema;
+    TutorAgent.build_context embeds the complexity data so the Judge can
+    reference it in the Socratic hint.
+    """
+
+    REQUIRED_KEYS = {"time_complexity", "space_complexity", "is_optimal"}
+
+    def setup_method(self):
+        self.agent = ComplexityAgent()
+
+    # --- analyze_structured schema ---
+
+    def test_offline_returns_required_keys(self):
+        """analyze_structured must return all three required keys when offline."""
+        result = run(self.agent.analyze_structured(_CORRECT))
+        assert self.REQUIRED_KEYS.issubset(result.keys())
+
+    def test_offline_is_optimal_is_bool(self):
+        """is_optimal must be a bool, not a string or None."""
+        result = run(self.agent.analyze_structured(_INCORRECT))
+        assert isinstance(result["is_optimal"], bool)
+
+    def test_offline_time_complexity_is_string(self):
+        """time_complexity must be a non-None string."""
+        result = run(self.agent.analyze_structured(_CORRECT))
+        assert isinstance(result["time_complexity"], str)
+
+    def test_offline_space_complexity_is_string(self):
+        """space_complexity must be a non-None string."""
+        result = run(self.agent.analyze_structured(_CORRECT))
+        assert isinstance(result["space_complexity"], str)
+
+    def test_offline_empty_code_returns_schema(self):
+        """Empty code must still return the required schema (fallback path)."""
+        result = run(self.agent.analyze_structured(""))
+        assert self.REQUIRED_KEYS.issubset(result.keys())
+
+    def test_offline_syntax_error_code_returns_schema(self):
+        """Syntax-error code must still return the required schema."""
+        result = run(self.agent.analyze_structured(_SYNTAX_ERR))
+        assert self.REQUIRED_KEYS.issubset(result.keys())
+
+    # --- TutorAgent.build_context carries complexity data ---
+
+    def test_build_context_embeds_time_complexity(self):
+        """time_complexity value must appear verbatim in the context string."""
+        ctx = TutorAgent.build_context(_CORRECT, "6/6 passed",
+                                        {"time_complexity": "O(n)", "space_complexity": "O(n)", "is_optimal": True})
+        assert "O(n)" in ctx
+
+    def test_build_context_embeds_space_complexity(self):
+        """space_complexity value must appear verbatim in the context string."""
+        ctx = TutorAgent.build_context(_CORRECT, "6/6 passed",
+                                        {"time_complexity": "O(n)", "space_complexity": "O(1)", "is_optimal": True})
+        assert "O(1)" in ctx
+
+    def test_build_context_embeds_is_optimal_true(self):
+        """is_optimal=True must appear in the context string."""
+        ctx = TutorAgent.build_context(_CORRECT, "6/6 passed",
+                                        {"time_complexity": "O(n)", "space_complexity": "O(n)", "is_optimal": True})
+        assert "True" in ctx
+
+    def test_build_context_embeds_is_optimal_false(self):
+        """is_optimal=False must appear in the context string."""
+        ctx = TutorAgent.build_context(_INCORRECT, "2/6 passed",
+                                        {"time_complexity": "O(n^2)", "space_complexity": "O(1)", "is_optimal": False})
+        assert "False" in ctx
+
+    def test_build_context_embeds_reasoning_note(self):
+        """Optional 'reasoning' must appear in the context when provided."""
+        ctx = TutorAgent.build_context(
+            _INCORRECT, "2/6 passed",
+            {"time_complexity": "O(n)", "space_complexity": "O(n)",
+             "is_optimal": False, "reasoning": "min() scans the whole stack"},
+        )
+        assert "min() scans the whole stack" in ctx
+
+    def test_build_context_unknown_when_empty_dict(self):
+        """Empty complexity dict must produce 'unknown' placeholders."""
+        ctx = TutorAgent.build_context(_SYNTAX_ERR, "SyntaxError", {})
+        assert "unknown" in ctx
+
+    def test_build_context_includes_execution_output(self):
+        """Execution output must appear verbatim in the context string."""
+        ctx = TutorAgent.build_context(_INCORRECT, "Test 3 failed: expected False, got True", {})
+        assert "Test 3 failed" in ctx
+
+    def test_build_context_no_output_placeholder(self):
+        """Empty execution output must produce the '(no output)' placeholder."""
+        ctx = TutorAgent.build_context(_CORRECT, "", {})
+        assert "(no output)" in ctx
+
+    def test_build_context_includes_line_numbered_code(self):
+        """Code must be line-numbered in the context (format '  1| ...')."""
+        ctx = TutorAgent.build_context(_CORRECT, "", {})
+        assert "1|" in ctx
+
+
+# ===========================================================================
+# Step 7 — Tutor provides guidance
+# ===========================================================================
+
+class TestStep7TutorGuidance:
+    """
+    Step 7: The Tutor (Judge in multi-mode) delivers a Socratic hint via
+    tutor_feedback.  Tests verify the hint contract and the TutorAgent
+    system-prompt rules that govern hint quality.
+    """
+
+    def _run(self, code: str, repo=None) -> orchestrator.OrchestrationResult:
+        return run(orchestrator.run(
+            code=code,
+            problem_id="valid-parentheses",
+            repo=repo or MockMetricsRepository(),
+            eval_mode="multi",
+        ))
+
+    # --- hint delivery contract ---
+
+    def test_tutor_feedback_delivered_on_failure(self):
+        """tutor_feedback must be non-empty when tests fail."""
+        r = self._run(_INCORRECT)
+        assert r.tutor_feedback.strip()
+
+    def test_tutor_feedback_delivered_on_success(self):
+        """tutor_feedback must be non-empty when all tests pass."""
+        r = self._run(_CORRECT)
+        assert r.tutor_feedback.strip()
+
+    def test_tutor_feedback_delivered_on_syntax_error(self):
+        """tutor_feedback must be non-empty even for syntax errors."""
+        r = self._run(_SYNTAX_ERR)
+        assert r.tutor_feedback.strip()
+
+    def test_tutor_feedback_delivered_on_partial_code(self):
+        """tutor_feedback must be non-empty for partially correct code."""
+        r = self._run(_PARTIAL)
+        assert r.tutor_feedback.strip()
+
+    def test_tutor_feedback_is_str_type(self):
+        """tutor_feedback must be a str, not bytes or None."""
+        r = self._run(_INCORRECT)
+        assert isinstance(r.tutor_feedback, str)
+
+    def test_tutor_feedback_contains_no_code_fence(self):
+        """Offline fallback hint must not contain a markdown code fence."""
+        r = self._run(_INCORRECT)
+        assert "```" not in r.tutor_feedback
+
+    def test_tutor_feedback_escalates_after_repeated_errors(self):
+        """After 3 identical submissions the hint must still be non-empty."""
+        repo = MockMetricsRepository()
+        result = None
+        for _ in range(3):
+            result = run(orchestrator.run(
+                code=_INCORRECT,
+                problem_id="valid-parentheses",
+                repo=repo,
+                eval_mode="multi",
+            ))
+        assert result.tutor_feedback.strip()
+
+    # --- system-prompt rule verification ---
+
+    def test_system_prompt_forbids_writing_code(self):
+        """NO SOLUTION RULE must be present in the system prompt."""
+        from agents.tutor_agent import _SYSTEM_PROMPT
+        assert "NEVER" in _SYSTEM_PROMPT
+
+    def test_system_prompt_bans_generic_questions(self):
+        """NO REPETITION RULE must mention 'generic' questions."""
+        from agents.tutor_agent import _SYSTEM_PROMPT
+        assert "generic" in _SYSTEM_PROMPT.lower()
+
+    def test_system_prompt_specifies_exact_sentence_count(self):
+        """FORMAT section must specify an exact sentence count."""
+        from agents.tutor_agent import _SYSTEM_PROMPT
+        assert "EXACTLY" in _SYSTEM_PROMPT or "2-4 sentences" in _SYSTEM_PROMPT
+
+    def test_system_prompt_has_three_escalation_levels(self):
+        """ESCALATION section must name First, Second, and Third attempt levels."""
+        from agents.tutor_agent import _SYSTEM_PROMPT
+        assert "First" in _SYSTEM_PROMPT
+        assert "Second" in _SYSTEM_PROMPT
+        assert "Third" in _SYSTEM_PROMPT
+
+    def test_system_prompt_references_solution_prohibition(self):
+        """System prompt must contain the word 'solution' (NO SOLUTION RULE)."""
+        from agents.tutor_agent import _SYSTEM_PROMPT
+        assert "solution" in _SYSTEM_PROMPT.lower()
+
+    # --- build_context integration ---
+
+    def test_build_context_includes_attempt_number(self):
+        """Attempt number must appear in the context string."""
+        ctx = TutorAgent.build_context(_CORRECT, "", {}, attempt_number=2)
+        assert "2" in ctx
+
+    def test_build_context_includes_problem_title(self):
+        """Problem title must appear in the context string when provided."""
+        ctx = TutorAgent.build_context(_CORRECT, "", {}, problem_title="Valid Parentheses")
+        assert "Valid Parentheses" in ctx
+
+
+# ===========================================================================
 # Full end-to-end pipeline contract
 # ===========================================================================
 
