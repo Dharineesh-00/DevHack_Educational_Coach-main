@@ -63,7 +63,8 @@ class BaseAgent:
         The final prompt sent to the model is::
 
             [context]
-            ---
+
+            [INSTRUCTION]
             [user_prompt]
 
         The *system prompt* set at construction time is passed separately
@@ -114,7 +115,12 @@ class BaseAgent:
 
     @staticmethod
     def _build_prompt(context: str, user_prompt: str) -> str:
-        """Combine context and user prompt into a single string."""
+        """Combine context and user prompt into a single string.
+
+        The ``[INSTRUCTION]`` label is used instead of a bare ``---`` separator
+        so the boundary is unambiguous even when the context contains Markdown
+        horizontal rules or ``---`` in code comments.
+        """
         if context.strip():
-            return f"{context.strip()}\n---\n{user_prompt.strip()}"
+            return f"{context.strip()}\n\n[INSTRUCTION]\n{user_prompt.strip()}"
         return user_prompt.strip()

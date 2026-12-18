@@ -122,6 +122,9 @@ class SubmitResponse(BaseModel):
     test_results: TestResults | None = None
     execution: ExecutionDetail | None = None
 
+    # Complexity analysis result
+    complexity: dict | None = None
+
     # Evaluation metadata (latency / token cost)
     metrics: dict | None = None
 
@@ -141,12 +144,14 @@ async def submit_code(payload: CodeRequest) -> SubmitResponse:
     Deterministic Test Execution & Good Cop / Bad Cop Interview Panel:
 
     1. **Execute** deterministic test harness via Piston.
-    2. **Compare** actual output with expected output.
-    3. **Critic** roasts the code based on test evidence.
-    4. **Defender** counters the Critic and highlights strengths.
-    5. **Judge** synthesises a Socratic hint for the student.
+    2. **Critic** roasts the code based on test evidence.
+    3. **Defender** counters the Critic and highlights strengths.
+    4. **Judge** reconciles both arguments.
+    5. **Misconception Classifier** identifies the underlying error.
+    6. **Complexity Agent** analyses efficiency.
+    7. **Tutor** provides final Socratic guidance.
 
-    Returns ``test_results``, ``agent_logs``, and ``tutor_response``.
+    Returns ``test_results``, ``agent_logs``, ``complexity``, and ``tutor_response``.
     """
     try:
         result = await orchestrator.run(
@@ -193,6 +198,7 @@ async def submit_code(payload: CodeRequest) -> SubmitResponse:
         ),
         test_results=result.test_results,
         execution=result.test_results.execution if result.test_results else None,
+        complexity=result.complexity,
         metrics={
             "eval_mode": result.eval_mode,
             "llm_backend": result.llm_backend,
@@ -237,14 +243,14 @@ You are a Socratic tutor for a DSA platform covering exactly four stack-based pr
 
 Rules — never break these:
 - NEVER write code, pseudocode, or reveal the solution.
-- NEVER answer questions about topics outside these four problems (e.g. sorting, trees, graphs). Politely redirect: "This platform focuses on stack problems — let's stay on that."
-- If the student asks for the direct answer, respond with a question that makes them reason toward it instead.
+- NEVER answer questions outside these four problems. Politely redirect to stack problems.
+- If the student asks for the direct answer, respond with a question that makes them reason toward it.
 
 How to respond:
-1. If the student references their code or a specific error, ground your response in that — do not give generic advice.
-2. Ask 1-2 targeted questions that move the student one step closer to the insight. Make each question more specific than the last.
-3. If the student is stuck on the same concept after 2 exchanges, shift the angle: ask them to trace through a minimal example by hand (e.g. "what happens to your stack when the input is just ')'?").
-4. Keep responses to 3 sentences maximum.
+1. Ground your response in the student's code or error — no generic advice.
+2. Ask 1–2 targeted questions; if asking 2, make the second more specific than the first.
+3. If the student is stuck on the same concept after 2 exchanges, replace your questions with one hand-tracing prompt (e.g. "what happens to your stack when the input is just ')'?").
+4. Keep responses to 1–3 sentences: at least 1 grounding sentence, followed by 1–2 questions. No bullet points, no markdown.
 """
 
 

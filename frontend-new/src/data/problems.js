@@ -727,4 +727,22 @@ export const PROBLEMS = [
     pass
 `,
   },
+  {
+    id: 41,
+    slug: 'task-scheduler',
+    title: 'Task Scheduler',
+    category: 'Queues',
+    difficulty: 'Medium',
+    description: 'Given a list of CPU tasks and a non-negative cooldown n, return the minimum number of intervals needed to finish all tasks. The same task must be separated by at least n intervals; idle intervals are allowed.',
+    constraints: '1 <= len(tasks) <= 10^4. tasks[i] is an uppercase English letter. 0 <= n <= 100.',
+    examples: [
+      { input: 'tasks = ["A","A","A","B","B","B"], n = 2', output: '8' },
+      { input: 'tasks = ["A","A","A","B","B","B"], n = 0', output: '6' },
+      { input: 'tasks = ["A","A","A","A","A","A","B","C","D","E","F","G"], n = 2', output: '16' },
+    ],
+    hints: ['The most frequent task determines the minimum number of cycles.', 'Count how many tasks share the maximum frequency to fill the last cycle.'],
+    starterCode: `def least_interval(tasks: list[str], n: int) -> int:
+    pass
+`,
+  },
 ]

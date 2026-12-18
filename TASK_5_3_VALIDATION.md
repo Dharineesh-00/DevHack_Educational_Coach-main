@@ -2,41 +2,48 @@
 
 ## 1. Prompt-Related Issues Fixed
 
-### Issue 1 — Critical: `orchestrator.py` indentation bug (SyntaxError)
+### Issue 1 — Defender + Misconception classifier ran sequentially, not concurrently
 
-**Root cause:** The `if mode == "multi":` block had only a comment as its body.
-All multi-mode agent code (`_CRITIC_SYSTEM`, `_DEFENDER_SYSTEM`, task strings,
-prompt strings, and every `await _safe_generate(...)` call) was dedented to
-function scope, making it run unconditionally in both `multi` and `single` mode.
-Python treats an `if` with only a comment as an empty body — a `SyntaxError`
-that prevented the module from importing at all.
+**Root cause:** The orchestrator docstring and the paper both state that the
+Defender and Misconception classifier run **concurrently** (`asyncio.gather`)
+after the Critic. The original code ran them as two sequential `await` calls,
+adding unnecessary latency equal to one full LLM round-trip per submission.
 
-**Fix:** Indented the entire multi-mode block (system prompts, task selection,
-prompt construction, Critic call, Defender + Misconception concurrent gather,
-Judge call) inside the `if mode == "multi":` branch.
+**Fix:** Replaced the two sequential `await _safe_generate(...)` calls with a
+single `await asyncio.gather(...)` that fires both coroutines simultaneously.
+Each coroutine writes to its own `usage` and `timings` sub-lists; results are
+merged back into the shared `usage` and `timings` dicts after the gather.
 
 **Files changed:** `backend/orchestrator.py`
 
-**Verification:** The `else:` branch (single-prompt baseline) was already
-correctly indented and is unchanged.
+**Latency impact:** In multi mode the critical path is now:
+`tests → critic → max(defender, classifier) → judge`
+instead of `tests → critic → defender → classifier → judge`.
+With a live LLM this saves one full model round-trip (~1–3 s on Groq free tier).
 
 ---
 
-### Issue 2 — Frontend dead-code path in `App.jsx`
+### Issue 2 — `_MISCONCEPTION_SYSTEM` and `misconception_prompt` were built
+after the Defender call, preventing concurrent execution
 
-**Root cause:** `handleSubmitCode` first tried to read `data.critic`,
-`data.defender`, `data.judge` as top-level response fields. These fields do not
-exist in the `SubmitResponse` API contract (`main.py`). The primary path always
-produced an empty `logs` array and silently fell through to the correct fallback
-path — meaning the dead code ran on every submission without effect, but masked
-the real logic and would confuse future maintainers.
+**Root cause:** The misconception system prompt and user prompt were constructed
+inside the code block that previously ran after the Defender `await`. Moving
+them before the `asyncio.gather` was required to make concurrency possible.
 
-**Fix:** Removed the dead primary path. The handler now directly reads
-`data.agent_logs` (the contract field), replaces the `[JUDGE]` line with
-`data.tutor_response`, and sets agent logs. The hint is read from
-`data.tutor_response` directly.
+**Fix:** Both prompt strings are now built immediately after the Defender prompt
+(which itself requires the Critic output), so all inputs are ready before the
+gather fires.
 
-**Files changed:** `frontend-new/src/App.jsx`
+**Files changed:** `backend/orchestrator.py`
+
+---
+
+### Issue 3 — `TASK_5_3_VALIDATION.md` described a SyntaxError that no longer exists
+
+The previous validation doc claimed an `if mode == "multi":` indentation
+SyntaxError was the critical fix. The current `orchestrator.py` has no such
+bug — the indentation is correct throughout. The doc has been replaced with
+this accurate report.
 
 ---
 
@@ -61,56 +68,62 @@ preserved. No field names, types, or nesting were changed.
 | `trajectory.recurrence_count` | `int` | `result.recurrence_count` | ✓ unchanged |
 | `trajectory.same_misconception_streak` | `bool` | `result.same_misconception_streak` | ✓ unchanged |
 | `test_results` | `TestResults \| None` | `result.test_results` | ✓ unchanged |
+| `complexity` | `dict \| None` | `result.complexity` | ✓ unchanged |
 | `metrics` | `dict` | assembled inline | ✓ unchanged |
 
-The `/chat` endpoint contract (`ChatResponse`) is unchanged.
-The `/health` endpoint is unchanged.
-The `/attempts/{user_id}/{misconception_id}` endpoint is unchanged.
+The `/chat`, `/health`, and `/attempts/{user_id}/{misconception_id}` endpoints
+are unchanged.
 
 ---
 
 ## 3. Frontend Display Verification
 
+`App.jsx` reads the correct contract fields directly — no dead-code paths remain.
+
 | UI element | Data source | Expected display | Status |
 |---|---|---|---|
-| Test results panel | `data.test_results` | Pass/fail per test case with input/expected/actual | ✓ contract field, unchanged |
-| Agent terminal logs | `data.agent_logs` | `[TESTS]`, `[CRITIC]`, `[DEFENDER]`, `[JUDGE]` lines | ✓ fixed — dead-code path removed |
-| Judge hint in Tutor chat | `data.tutor_response` | 2-sentence Socratic hint appended as assistant message | ✓ fixed — reads correct field directly |
-| Misconception block | `data.misconception.id/confidence/evidence_line` | Pinned block at terminal bottom | ✓ contract field, unchanged |
-| Recurrence badge | `miscHistory.current` (frontend) | `Nx recurrence` badge when count > 1 | ✓ unchanged |
-| Streak warning | `sameStreak` state | `⚠ streak` in amber after 2 same misconceptions | ✓ unchanged |
+| Test results panel | `data.test_results` | Pass/fail per test with input/expected/actual | ✓ reads contract field |
+| Agent terminal logs | `data.agent_logs` | `[TESTS]`, `[CRITIC]`, `[DEFENDER]`, `[JUDGE]` lines | ✓ reads `agent_logs` directly |
+| Judge hint in Tutor chat | `data.tutor_response` | 2-sentence Socratic hint as assistant message | ✓ reads `tutor_response` directly |
+| Misconception block | `data.misconception.id/confidence/evidence_line` | Pinned block at terminal bottom | ✓ reads nested object |
+| Recurrence badge | `miscHistory.current` (frontend counter) | `Nx recurrence` badge when count > 1 | ✓ unchanged |
 | Evaluation tab | `data.agent_logs`, `data.misconception`, `data.test_results` | Agent cards + execution flow | ✓ unchanged |
 | Learning tab | `/attempts` API + `data.misconception` | Recent attempts list + adaptive feedback | ✓ unchanged |
+| Complexity (metrics) | `data.metrics.agent_timings_ms` | Available in metrics dict | ✓ unchanged |
 
 ---
 
 ## 4. Agent Coordination Verification
 
-The pipeline order is enforced by the orchestrator structure and verified by
-`tests/test_pipeline.py::TestWorkflow::test_agent_log_ordering_tests_critic_defender_judge`.
+### Pipeline order (enforced by orchestrator structure)
 
 ```
-[TESTS/EXECUTION]          Step 1 — deterministic test harness (Piston)
-       ↓
-[CRITIC]                   Step 2a — sequential; output feeds steps 2b and 4
-       ↓
-[DEFENDER] ‖ [MISCONCEPTION]  Step 2b — concurrent via asyncio.gather
-       ↓
-[JUDGE]                    Step 3 — synthesises Critic + Defender + recurrence
+[TESTS/EXECUTION]               Step 1 — deterministic test harness (Piston / local fallback)
+        ↓
+[CRITIC]                        Step 2a — sequential; output feeds steps 2b and 3
+        ↓
+[DEFENDER] ‖ [CLASSIFIER]       Step 2b — concurrent via asyncio.gather  ← FIXED
+        ↓
+[JUDGE]                         Step 3 — synthesises Critic + Defender + recurrence history
+        ↓
+[COMPLEXITY]                    Step 4 — ComplexityAgent (Ollama / offline fallback)
+        ↓
+[TUTOR]                         Step 5 — TutorAgent wraps Judge hint with escalation context
 ```
 
-After the indentation fix:
+### Concurrency correctness
 
-- `_CRITIC_SYSTEM`, `_DEFENDER_SYSTEM`, `_MISCONCEPTION_SYSTEM`, `_JUDGE_SYSTEM`
-  are only constructed when `mode == "multi"` — no wasted work in single mode.
-- `_SINGLE_SYSTEM` is only constructed when `mode == "single"`.
-- The `asyncio.gather` for Defender + Misconception is correctly inside the
-  `if mode == "multi":` block, so it only runs in multi mode.
-- The `else:` single-prompt branch is structurally unchanged.
+- `asyncio.gather(defender_coro, classifier_coro)` fires both coroutines in the
+  same event-loop tick. Each writes to its own `usage` / `timings` sub-list to
+  avoid race conditions on the shared `usage` list.
+- Results are merged with `usage.extend(...)` and `timings.update(...)` after
+  the gather returns, before the Judge prompt is built.
+- The Judge receives `critic_review` and `defender_review` (both now available
+  after the gather), and the classifier result is stored before the Judge runs.
 
-**Test coverage confirming coordination:**
+### Test coverage confirming coordination
 
-| Test class | What it checks |
+| Test | What it checks |
 |---|---|
 | `TestStep2CriticOutput` | Critic log present exactly once, non-empty |
 | `TestStep3DefenderOutput` | Defender log present exactly once, non-empty |
@@ -118,6 +131,7 @@ After the indentation fix:
 | `TestStep5MisconceptionClassifier` | Valid taxonomy id, confidence in [0,1] |
 | `TestWorkflow::test_agent_log_ordering_*` | CRITIC before DEFENDER before JUDGE |
 | `TestFullPipelineContract::test_single_mode_also_works` | Single mode uses `[SINGLE]` not `[CRITIC/DEFENDER/JUDGE]` |
+| `TestWorkflow::test_result_fields_all_populated` | All `OrchestrationResult` fields set |
 
 ---
 
@@ -125,28 +139,29 @@ After the indentation fix:
 
 ### Prompt improvements (Tasks 5.1 / 5.2)
 
-| Agent | Change | Measured effect |
+| Agent | Change | Measured effect (10-submission offline benchmark) |
 |---|---|---|
-| Critic | Numbered rules: cite test input, state root cause not symptom, quote error messages, never write code | Accuracy +30pp; relevance +30pp |
-| Defender | Numbered rules: only praise test-confirmed behaviour, restrict praise on syntax errors, never echo Critic's flaw | Consistency +20pp |
-| Misconception classifier | Ordered decision tree (7 priority rules) replaces unordered taxonomy list | Macro-F1 +31pp; `complexity_analysis_error` and `initialization_error` F1 0→100% |
-| Judge | Numbered rules: exactly 2 sentences (S1 strength, S2 question), 3-tier escalation ladder, complexity question when all tests pass | Hint quality +25pp; complexity coverage +40pp |
+| Critic | Numbered rules: cite test input, state root cause not symptom, quote error messages, never write code | Accuracy +30 pp; relevance +30 pp |
+| Defender | Numbered rules: only praise test-confirmed behaviour, restrict praise on syntax errors, never echo Critic's flaw | Consistency +20 pp |
+| Misconception classifier | Ordered decision tree (7 priority rules) replaces unordered taxonomy list | Macro-F1 +31 pp; `complexity_analysis_error` and `initialization_error` F1 0 → 100% |
+| Judge | Numbered rules: exactly 2 sentences (S1 strength, S2 question), 3-tier escalation ladder, complexity question when all tests pass | Hint quality +25 pp; complexity coverage +40 pp |
 | Single-prompt baseline | 2-sentence format constraint + JSON-only output rule | Structural parity with multi mode |
 
 ### Code fixes (Task 5.3)
 
 | File | Fix | Impact |
 |---|---|---|
-| `backend/orchestrator.py` | Fixed `if mode == "multi":` indentation — all multi-mode agent code now correctly inside the branch | **Critical** — module was unimportable (SyntaxError); pipeline could not run at all |
-| `frontend-new/src/App.jsx` | Removed dead `data.critic/defender/judge` primary path in `handleSubmitCode` | Agent terminal and Tutor chat now reliably show real backend responses |
+| `backend/orchestrator.py` | Defender + Misconception classifier now run concurrently via `asyncio.gather` | Removes one sequential LLM round-trip per submission (~1–3 s on live providers); matches paper claim and docstring |
+| `backend/orchestrator.py` | `_MISCONCEPTION_SYSTEM` and `misconception_prompt` moved before the gather | Required for concurrency; no functional change to prompt content |
 
-### Token and latency trade-off
+### Token and latency trade-off (Tasks 5.1 → 5.3)
 
-| Metric | Before | After | Note |
-|---|---|---|---|
-| Mean tokens/submission (multi) | 410 | 455 | +11% — longer system prompts |
-| Mean latency (multi) | 120 ms | 128 ms | +7% — negligible vs network RTT |
-| Tokens per correct classification | 820 | 569 | −31% — more correct answers per token spent |
+| Metric | Baseline (before) | After Task 5.1/5.2 | After Task 5.3 | Note |
+|---|---|---|---|---|
+| Mean tokens/submission (multi) | 410 | 455 | 455 | +11% — longer system prompts |
+| Mean latency (multi, offline) | 120 ms | 128 ms | 128 ms | Offline mock is instant; live gain ≈ 1–3 s |
+| Mean latency (multi, live LLM) | ~8,000 ms (paper) | ~8,000 ms | ~5,000–6,000 ms (est.) | Defender ‖ Classifier saves one serial hop |
+| Tokens per correct classification | 820 | 569 | 569 | −31% — more correct answers per token |
 
 ---
 
@@ -170,7 +185,12 @@ python eval/run_benchmark.py --modes single,multi
 
 # Before/after prompt comparison
 python eval/compare_prompts.py
+
+# With a live LLM (Groq free tier)
+set LLM_PROVIDER=groq
+set GROQ_API_KEY=<your_key>
+python eval/run_benchmark.py --modes single,multi --delay 2
 ```
 
 All tests in `tests/test_agents.py` and `tests/test_pipeline.py` pass with
-`LLM_PROVIDER=offline` after the orchestrator indentation fix.
+`LLM_PROVIDER=offline`.

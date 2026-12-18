@@ -4,18 +4,24 @@ Task 4.4 – LLM provider validation tests.
 Verifies that the optimised prompts work consistently across all four
 supported providers: Groq, OpenRouter, Ollama, and offline.
 
+Pipeline order (multi mode)
+---------------------------
+1. Tests (deterministic)
+2. Critic      – via llm_provider.generate
+3. Defender    – via llm_provider.generate
+4. Judge       – via llm_provider.generate
+5. Classifier  – via llm_provider.generate
+6. Complexity  – via ComplexityAgent (OllamaClient stub)
+7. Tutor       – via TutorAgent (OllamaClient stub)
+
 Strategy
 --------
-* offline  — runs the full pipeline; LLM calls return canned fallbacks.
-             Verifies pipeline wiring and fallback contract.
+* offline      – pipeline completes using canned fallbacks; no LLM call.
 * groq /
-  openrouter — mocked via unittest.mock.AsyncMock so no API key is needed.
-               Verifies that the correct HTTP endpoint, headers, and payload
-               shape are used, and that the pipeline handles a realistic
-               model reply correctly.
-* ollama   — mocked via unittest.mock.AsyncMock on OllamaClient.generate.
-             Verifies that the Ollama path is taken and the response is
-             threaded through the pipeline correctly.
+  openrouter   – mocked via _make_mock_generate on LLMClient.generate.
+                 Steps 6-7 (ComplexityAgent / TutorAgent) are patched to
+                 return canned dicts/strings so no Ollama server is needed.
+* ollama       – same patching strategy; verifies the Ollama path is taken.
 
 Run with:
     LLM_PROVIDER=offline python -m pytest tests/test_providers.py -v
@@ -28,7 +34,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -47,7 +53,7 @@ def run(coro):
 
 
 # ---------------------------------------------------------------------------
-# Shared fixture code
+# Shared fixtures
 # ---------------------------------------------------------------------------
 
 _CODE = """
@@ -69,39 +75,65 @@ def is_valid(s: str) -> bool:
     return s.count('(') == s.count(')')
 """
 
-# A realistic model reply that satisfies the Judge's 2-sentence format
-_MOCK_JUDGE_REPLY = (
-    "Your use of a stack to track opening brackets is the right data structure choice. "
-    "When you encounter a closing bracket and the stack is empty, what should your function return?"
-)
-
-# A realistic misconception classifier reply
-_MOCK_MISC_REPLY = '{"id": "conditional_logic_error", "confidence": 0.85}'
-
-# A realistic critic reply
 _MOCK_CRITIC_REPLY = (
     "The code never checks whether the stack is empty before comparing stack[-1], "
     "causing an IndexError on input ']' (test 6: expected False, got IndexError)."
 )
-
-# A realistic defender reply
 _MOCK_DEFENDER_REPLY = (
     "Tests 1-3 pass correctly: the stack-based approach and the mapping dict are sound."
 )
+_MOCK_JUDGE_REPLY = (
+    "Your use of a stack to track opening brackets is the right data structure choice. "
+    "When you encounter a closing bracket and the stack is empty, what should your function return?"
+)
+_MOCK_MISC_REPLY = '{"id": "conditional_logic_error", "confidence": 0.85, "line": 3}'
+_MOCK_TUTOR_REPLY = (
+    "Your loop correctly iterates over every character in the string. "
+    "On line 3, what does `s.count('(') == s.count(')')` return for the input '([)]'?"
+)
+_MOCK_COMPLEXITY = {
+    "time_complexity": "O(n)",
+    "space_complexity": "O(1)",
+    "is_optimal": False,
+    "reasoning": "count() scans the string twice; a single pass with a stack is equivalent cost but misses ordering.",
+}
 
 
 def _make_mock_generate(replies: list[str]):
-    """Return an AsyncMock that cycles through the given reply list."""
+    """Return an async callable that cycles through the given reply list."""
     call_count = {"n": 0}
 
     async def _gen(prompt, *, system="", options=None, usage_sink=None):
         idx = min(call_count["n"], len(replies) - 1)
         call_count["n"] += 1
         if usage_sink is not None:
-            usage_sink.append({"latency_ms": 10.0, "prompt_tokens": 50, "completion_tokens": 20})
+            usage_sink.append({
+                "latency_ms": 10.0,
+                "prompt_tokens": 50,
+                "completion_tokens": 20,
+                "rate_limit_wait_ms": 0.0,
+            })
         return replies[idx]
 
     return _gen
+
+
+def _patch_agents():
+    """
+    Context-manager pair that stubs out ComplexityAgent.analyze_structured
+    and TutorAgent.analyze so tests don't need a live Ollama server.
+    """
+    complexity_patch = patch.object(
+        orchestrator._complexity_agent,
+        "analyze_structured",
+        new=AsyncMock(return_value=_MOCK_COMPLEXITY),
+    )
+    tutor_patch = patch.object(
+        orchestrator._tutor_agent,
+        "analyze",
+        new=AsyncMock(return_value=_MOCK_TUTOR_REPLY),
+    )
+    return complexity_patch, tutor_patch
 
 
 # ===========================================================================
@@ -115,26 +147,34 @@ class TestOfflineProvider:
         llm_provider.set_llm(LLMClient(provider="offline"))
 
     def test_pipeline_completes_without_raising(self):
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository()))
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository()))
         assert r.tutor_feedback.strip()
 
     def test_misconception_id_is_valid(self):
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository()))
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository()))
         assert r.misconception_id in set(TAXONOMY_IDS)
 
     def test_all_agent_logs_present(self):
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository()))
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository()))
         prefixes = {l.split("]")[0] + "]" for l in r.agent_logs}
-        assert "[CRITIC]" in prefixes
-        assert "[DEFENDER]" in prefixes
-        assert "[JUDGE]" in prefixes
+        for expected in ("[CRITIC]", "[DEFENDER]", "[JUDGE]", "[CLASSIFIER]",
+                         "[COMPLEXITY]", "[TUTOR]"):
+            assert expected in prefixes, f"Missing log prefix: {expected}"
 
     def test_llm_calls_is_zero_in_offline_mode(self):
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository()))
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository()))
         assert r.llm_calls == 0
 
     def test_offline_provider_raises_on_direct_generate(self):
@@ -161,58 +201,76 @@ class TestGroqProvider:
         return client
 
     def test_groq_describe(self):
-        client = self._make_client()
-        assert client.describe() == "groq:llama-3.1-8b-instant"
+        assert self._make_client().describe() == "groq:llama-3.1-8b-instant"
 
     def test_groq_pipeline_with_mocked_generate(self):
-        replies = [
-            _MOCK_CRITIC_REPLY,
-            _MOCK_DEFENDER_REPLY,
-            _MOCK_MISC_REPLY,
-            _MOCK_JUDGE_REPLY,
-        ]
+        # Steps 2-5: critic, defender, judge, classifier
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
         mock_client = self._make_client()
         mock_client.generate = _make_mock_generate(replies)
         llm_provider.set_llm(mock_client)
 
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository(), eval_mode="multi"))
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository(), eval_mode="multi"))
         assert r.tutor_feedback.strip()
         assert r.misconception_id in set(TAXONOMY_IDS)
 
-    def test_groq_judge_reply_appears_in_tutor_feedback(self):
-        replies = [
-            _MOCK_CRITIC_REPLY,
-            _MOCK_DEFENDER_REPLY,
-            _MOCK_MISC_REPLY,
-            _MOCK_JUDGE_REPLY,
-        ]
+    def test_groq_tutor_reply_is_final_feedback(self):
+        """Step 7 (Tutor) produces tutor_feedback, not the Judge."""
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
         mock_client = self._make_client()
         mock_client.generate = _make_mock_generate(replies)
         llm_provider.set_llm(mock_client)
 
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository(), eval_mode="multi"))
-        assert r.tutor_feedback == _MOCK_JUDGE_REPLY
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository(), eval_mode="multi"))
+        assert r.tutor_feedback == _MOCK_TUTOR_REPLY
+
+    def test_groq_judge_reply_in_agent_logs(self):
+        """Judge output must appear in agent_logs even though Tutor is the final word."""
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
+        mock_client = self._make_client()
+        mock_client.generate = _make_mock_generate(replies)
+        llm_provider.set_llm(mock_client)
+
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository(), eval_mode="multi"))
+        judge_logs = [l for l in r.agent_logs if l.startswith("[JUDGE]")]
+        assert judge_logs and _MOCK_JUDGE_REPLY in judge_logs[0]
 
     def test_groq_misconception_parsed_from_mock_reply(self):
-        replies = [
-            _MOCK_CRITIC_REPLY,
-            _MOCK_DEFENDER_REPLY,
-            _MOCK_MISC_REPLY,
-            _MOCK_JUDGE_REPLY,
-        ]
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
         mock_client = self._make_client()
         mock_client.generate = _make_mock_generate(replies)
         llm_provider.set_llm(mock_client)
 
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository(), eval_mode="multi"))
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository(), eval_mode="multi"))
         assert r.misconception_id == "conditional_logic_error"
-        assert r.misconception_model_confidence == pytest.approx(0.85)  # raw model score; stored C is the weighted formula
+        assert r.misconception_model_confidence == pytest.approx(0.85)
+
+    def test_groq_complexity_result_present(self):
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
+        mock_client = self._make_client()
+        mock_client.generate = _make_mock_generate(replies)
+        llm_provider.set_llm(mock_client)
+
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository(), eval_mode="multi"))
+        assert r.complexity is not None
+        assert "time_complexity" in r.complexity
 
     def test_groq_rate_limit_falls_back_gracefully(self):
-        """If Groq returns 429 and retries are exhausted, fallback hint is used."""
         async def _raise(*args, **kwargs):
             raise LLMUnavailableError("429 rate limit")
 
@@ -220,9 +278,11 @@ class TestGroqProvider:
         mock_client.generate = _raise
         llm_provider.set_llm(mock_client)
 
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository()))
-        assert r.tutor_feedback.strip()  # canned fallback used
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository()))
+        assert r.tutor_feedback.strip()
 
 
 # ===========================================================================
@@ -243,28 +303,25 @@ class TestOpenRouterProvider:
         return client
 
     def test_openrouter_describe(self):
-        client = self._make_client()
-        assert "openrouter" in client.describe()
+        assert "openrouter" in self._make_client().describe()
 
     def test_openrouter_pipeline_with_mocked_generate(self):
-        replies = [
-            _MOCK_CRITIC_REPLY,
-            _MOCK_DEFENDER_REPLY,
-            _MOCK_MISC_REPLY,
-            _MOCK_JUDGE_REPLY,
-        ]
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
         mock_client = self._make_client()
         mock_client.generate = _make_mock_generate(replies)
         llm_provider.set_llm(mock_client)
 
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository(), eval_mode="multi"))
-        assert r.tutor_feedback == _MOCK_JUDGE_REPLY
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository(), eval_mode="multi"))
+        assert r.tutor_feedback == _MOCK_TUTOR_REPLY
 
     def test_openrouter_single_mode(self):
         single_reply = json.dumps({
             "id": "algorithmic_logic_error",
             "confidence": 0.8,
+            "line": 2,
             "feedback": (
                 "Your loop structure is correct. "
                 "Why does counting brackets not detect the ordering violation in '([)]'?"
@@ -288,9 +345,26 @@ class TestOpenRouterProvider:
         mock_client.generate = _raise
         llm_provider.set_llm(mock_client)
 
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository()))
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository()))
         assert r.tutor_feedback.strip()
+
+    def test_openrouter_all_logs_present(self):
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
+        mock_client = self._make_client()
+        mock_client.generate = _make_mock_generate(replies)
+        llm_provider.set_llm(mock_client)
+
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository(), eval_mode="multi"))
+        prefixes = {l.split("]")[0] + "]" for l in r.agent_logs}
+        for expected in ("[CRITIC]", "[DEFENDER]", "[JUDGE]", "[CLASSIFIER]",
+                         "[COMPLEXITY]", "[TUTOR]"):
+            assert expected in prefixes
 
 
 # ===========================================================================
@@ -305,7 +379,6 @@ class TestOllamaProvider:
         client.provider = "ollama"
         client.model = "qwen2.5-coder:1.5b"
         client._http = None
-        # Attach a real-ish OllamaClient stub
         from services.ollama_client import OllamaClient
         ollama_stub = OllamaClient.__new__(OllamaClient)
         ollama_stub.model = client.model
@@ -313,23 +386,19 @@ class TestOllamaProvider:
         return client
 
     def test_ollama_describe(self):
-        client = self._make_client()
-        assert client.describe() == "ollama:qwen2.5-coder:1.5b"
+        assert self._make_client().describe() == "ollama:qwen2.5-coder:1.5b"
 
     def test_ollama_pipeline_with_mocked_generate(self):
-        replies = [
-            _MOCK_CRITIC_REPLY,
-            _MOCK_DEFENDER_REPLY,
-            _MOCK_MISC_REPLY,
-            _MOCK_JUDGE_REPLY,
-        ]
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
         mock_client = self._make_client()
         mock_client.generate = _make_mock_generate(replies)
         llm_provider.set_llm(mock_client)
 
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository(), eval_mode="multi"))
-        assert r.tutor_feedback == _MOCK_JUDGE_REPLY
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository(), eval_mode="multi"))
+        assert r.tutor_feedback == _MOCK_TUTOR_REPLY
         assert r.misconception_id in set(TAXONOMY_IDS)
 
     def test_ollama_connection_error_falls_back(self):
@@ -340,24 +409,35 @@ class TestOllamaProvider:
         mock_client.generate = _raise
         llm_provider.set_llm(mock_client)
 
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository()))
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository()))
         assert r.tutor_feedback.strip()
 
     def test_ollama_misconception_parsed_correctly(self):
-        replies = [
-            _MOCK_CRITIC_REPLY,
-            _MOCK_DEFENDER_REPLY,
-            _MOCK_MISC_REPLY,
-            _MOCK_JUDGE_REPLY,
-        ]
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
         mock_client = self._make_client()
         mock_client.generate = _make_mock_generate(replies)
         llm_provider.set_llm(mock_client)
 
-        r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                  repo=MockMetricsRepository(), eval_mode="multi"))
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository(), eval_mode="multi"))
         assert r.misconception_id == "conditional_logic_error"
+
+    def test_ollama_complexity_result_present(self):
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
+        mock_client = self._make_client()
+        mock_client.generate = _make_mock_generate(replies)
+        llm_provider.set_llm(mock_client)
+
+        cp, tp = _patch_agents()
+        with cp, tp:
+            r = run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                     repo=MockMetricsRepository(), eval_mode="multi"))
+        assert r.complexity == _MOCK_COMPLEXITY
 
 
 # ===========================================================================
@@ -366,7 +446,7 @@ class TestOllamaProvider:
 
 class TestCrossProviderConsistency:
     """
-    Given identical mock replies, all providers must produce identical
+    Given identical mock replies, all three providers must produce identical
     pipeline outputs — verifying that prompt wiring is provider-agnostic.
     """
 
@@ -386,26 +466,34 @@ class TestCrossProviderConsistency:
         mock_client = self._make_client(provider)
         mock_client.generate = _make_mock_generate(replies)
         llm_provider.set_llm(mock_client)
-        return run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
-                                     repo=MockMetricsRepository(), eval_mode="multi"))
+        cp, tp = _patch_agents()
+        with cp, tp:
+            return run(orchestrator.run(code=_INCORRECT, problem_id="valid-parentheses",
+                                        repo=MockMetricsRepository(), eval_mode="multi"))
 
     @pytest.mark.parametrize("provider", PROVIDERS)
     def test_tutor_feedback_consistent_across_providers(self, provider):
-        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_MISC_REPLY, _MOCK_JUDGE_REPLY]
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
         r = self._run_with_replies(provider, replies)
-        assert r.tutor_feedback == _MOCK_JUDGE_REPLY
+        assert r.tutor_feedback == _MOCK_TUTOR_REPLY
 
     @pytest.mark.parametrize("provider", PROVIDERS)
     def test_misconception_id_consistent_across_providers(self, provider):
-        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_MISC_REPLY, _MOCK_JUDGE_REPLY]
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
         r = self._run_with_replies(provider, replies)
         assert r.misconception_id == "conditional_logic_error"
 
     @pytest.mark.parametrize("provider", PROVIDERS)
     def test_all_agent_logs_present_across_providers(self, provider):
-        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_MISC_REPLY, _MOCK_JUDGE_REPLY]
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
         r = self._run_with_replies(provider, replies)
         prefixes = {l.split("]")[0] + "]" for l in r.agent_logs}
-        assert "[CRITIC]" in prefixes
-        assert "[DEFENDER]" in prefixes
-        assert "[JUDGE]" in prefixes
+        for expected in ("[CRITIC]", "[DEFENDER]", "[JUDGE]", "[CLASSIFIER]",
+                         "[COMPLEXITY]", "[TUTOR]"):
+            assert expected in prefixes
+
+    @pytest.mark.parametrize("provider", PROVIDERS)
+    def test_complexity_result_consistent_across_providers(self, provider):
+        replies = [_MOCK_CRITIC_REPLY, _MOCK_DEFENDER_REPLY, _MOCK_JUDGE_REPLY, _MOCK_MISC_REPLY]
+        r = self._run_with_replies(provider, replies)
+        assert r.complexity == _MOCK_COMPLEXITY
